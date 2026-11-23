@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pengaturan Harga Global - Budget 2027</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-brand">
+    <h1>💲 Pengaturan Harga Global</h1>
+    <div class="chip">Kelola &amp; seragamkan harga item di semua pengisian</div>
+  </div>
+  <nav class="top-nav" aria-label="Navigasi utama">
+    <a class="nav-pill" href="index.html">📝 Kuesioner</a>
+    <a class="nav-pill" href="converter.html">🔄 Converter</a>
+    <a class="nav-pill" href="admin.html">📊 Admin</a>
+    <a class="nav-pill" href="compare.html">⚖️ Compare Profit</a>
+    <a class="nav-pill" href="purchasing.html">🛒 Purchasing</a>
+    <a class="nav-pill active" href="prices.html">💲 Harga Global</a>
+    <a class="nav-pill" href="settings.html">⚙️ Setting</a>
+  </nav>
+</div>
+
+<div class="container">
+
+  <div id="securityWarning" class="keterangan" style="display:none; border-left-color: var(--danger); background:#fef2f2; color:#991b1b;">
+    <strong>Perhatian:</strong> Password admin belum diaktifkan. Aktifkan terlebih dahulu di <a href="settings.html">Setting Departemen &amp; Proyek</a> sebelum menerapkan perubahan harga global.
+  </div>
+
+  <div class="card" id="cardAnalisaOtomatis" style="margin-bottom:24px;">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+      <div>
+        <h2 style="margin:0;">🤖 Analisa Otomatis Kemiripan Item &amp; Harga Ideal</h2>
+        <p class="muted" style="margin:4px 0 0 0;">Sistem otomatis memindai seluruh pengisian, mengelompokkan item mirip dengan <b>Akun &amp; Satuan yang sama</b> (termasuk perbedaan plat nomor/kode/spasi), dan menghitung harga ideal rata-ratanya.</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" type="button" onclick="runAutoAnalysis()">🤖 Jalankan Analisa Ulang</button>
+        <button class="btn btn-danger btn-sm" type="button" id="btnApplyAllAuto" onclick="applyAllAutoGroups()" disabled>⚡ Terapkan Semua Grup Beda Harga</button>
+      </div>
+    </div>
+
+    <div class="kpi" id="kpiAutoAnalisa" style="margin-top:14px;"></div>
+
+    <div class="filter-bar" style="margin-top:12px;">
+      <label for="autoFilterAkun">Filter Akun</label>
+      <select id="autoFilterAkun" onchange="renderAutoAnalysis()"><option value="">Semua Akun</option></select>
+      <label for="autoPriceMode">Acuan Harga Ideal</label>
+      <select id="autoPriceMode" onchange="onAutoPriceModeChange()">
+        <option value="weighted">Rata-Rata Tertimbang Qty (Disarankan)</option>
+        <option value="avg">Rata-Rata Biasa</option>
+        <option value="min">Harga Terendah</option>
+      </select>
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+        <input type="checkbox" id="autoDiffOnly" checked onchange="renderAutoAnalysis()">
+        Hanya grup yang harganya berbeda
+      </label>
+    </div>
+
+    <div id="statusAutoAnalisa" class="muted" style="margin-top:8px; min-height:20px;"></div>
+    <div id="autoAnalysisContainer" style="margin-top:12px; display:flex; flex-direction:column; gap:14px; max-height:560px; overflow-y:auto;"></div>
+  </div>
+
+  <div class="card">
+    <h2>📦 Katalog Item &amp; Harga Saat Ini</h2>
+    <p class="muted">Daftar di bawah otomatis dikumpulkan dari seluruh kuesioner tersimpan berdasarkan <b>Akun, Nama Item, Keterangan, dan Satuan</b>.</p>
+
+    <div class="kpi" id="kpiPrices"></div>
+
+    <div class="filter-bar">
+      <label for="searchItem">Cari Item</label>
+      <input type="text" id="searchItem" placeholder="Nama item, keterangan, satuan, akun..." style="min-width:240px;">
+      <label for="filterAkun">Akun</label>
+      <select id="filterAkun"><option value="">Semua Akun</option></select>
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+        <input type="checkbox" id="filterDiffOnly">
+        Hanya harga berbeda
+      </label>
+      <button class="btn btn-primary btn-sm" type="button" onclick="bukaAnalisaMirip()">🔍 Analisa &amp; Seragamkan Item Mirip</button>
+      <button class="btn btn-outline btn-sm" type="button" onclick="loadAllData()">🔄 Muat Ulang</button>
+    </div>
+
+    <div class="admin-table">
+      <table id="tabelKatalogHarga">
+        <thead>
+          <tr>
+            <th style="width:200px;">Nama Akun</th>
+            <th style="width:220px;">Nama Item</th>
+            <th style="width:220px;">Keterangan</th>
+            <th style="width:90px;">Satuan</th>
+            <th style="width:140px; text-align:center;">Dipakai</th>
+            <th style="width:200px; text-align:right;">Harga Satuan</th>
+            <th style="width:150px; text-align:right;">Total Budget</th>
+            <th style="width:180px; text-align:center;">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyKatalogHarga"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:24px;">
+    <h2>🕒 Riwayat Perubahan Harga Global</h2>
+    <p class="muted">Perubahan harga yang baru diterapkan dapat dibatalkan (Undo) selama submission terkait belum diedit ulang.</p>
+    <div id="statusRiwayat" class="muted" style="margin-bottom:10px; min-height:20px;"></div>
+    <div class="admin-table">
+      <table id="tabelRiwayatHarga">
+        <thead>
+          <tr>
+            <th style="width:160px;">Waktu</th>
+            <th style="width:300px;">Item &amp; Akun</th>
+            <th style="width:140px; text-align:right;">Harga Baru</th>
+            <th style="width:160px; text-align:center;">Dampak</th>
+            <th style="width:150px; text-align:right;">Selisih Total</th>
+            <th style="width:120px; text-align:center;">Status</th>
+            <th style="width:220px; text-align:center;">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyRiwayatHarga"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <p class="muted" style="text-align:center; margin-top:24px;">
+    <a href="admin.html">← Kembali ke Admin / Ringkasan</a> &nbsp;|&nbsp;
+    <a href="settings.html">⚙️ Setting Departemen &amp; Proyek</a> &nbsp;|&nbsp;
+    <a href="/">📝 Kembali ke Kuesioner</a>
+  </p>
+
+</div>
+
+<div id="modalHargaGlobal" class="modal" aria-hidden="true">
+  <div class="modal-content price-global-dialog" role="dialog" aria-modal="true" aria-labelledby="judulHargaGlobal">
+    <div class="modal-header">
+      <h3 id="judulHargaGlobal">Ubah Harga Global</h3>
+      <button class="close" type="button" aria-label="Tutup" onclick="tutupModalHarga()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p class="muted">Harga baru akan diterapkan ke semua item yang cocok pada seluruh kuesioner tersimpan.</p>
+      <div id="identitasHargaGlobal" class="price-global-match"></div>
+      <label for="inputHargaGlobal">Harga satuan baru (Rp)</label>
+      <input id="inputHargaGlobal" type="number" min="0" step="1000">
+      <div id="statusHargaGlobal" class="muted" style="margin-top:8px;" aria-live="polite"></div>
+      <div id="ringkasanHargaGlobal" class="price-global-summary" hidden></div>
+    </div>
+    <div class="modal-footer price-global-actions">
+      <button class="btn btn-outline" id="btnPreviewHargaGlobal" type="button" onclick="previewHargaGlobal()">Hitung Pratinjau</button>
+      <button class="btn btn-danger" id="btnApplyHargaGlobal" type="button" onclick="applyHargaGlobal()" disabled>Terapkan Global</button>
+      <button class="btn btn-outline" id="btnUndoHargaGlobal" type="button" onclick="undoHargaGlobalModal()" hidden>Batalkan Perubahan</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalDetailPemakai" class="modal" aria-hidden="true">
+  <div class="modal-content modal-history" role="dialog" aria-modal="true" aria-labelledby="judulDetailPemakai">
+    <div class="modal-header">
+      <h3 id="judulDetailPemakai">📋 Detail Kuesioner Pemakai Item</h3>
+      <button class="close" type="button" aria-label="Tutup" onclick="tutupModalPemakai()">&times;</button>
+    </div>
+    <div class="modal-body" id="bodyDetailPemakai"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" type="button" onclick="tutupModalPemakai()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalAnalisaMirip" class="modal" aria-hidden="true">
+  <div class="modal-content modal-history" role="dialog" aria-modal="true" aria-labelledby="judulAnalisaMirip">
+    <div class="modal-header">
+      <h3 id="judulAnalisaMirip">🔍 Analisa Kemiripan Item &amp; Penentuan Harga Ideal</h3>
+      <button class="close" type="button" aria-label="Tutup" onclick="tutupAnalisaMirip()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p class="muted">Pilih Nama Akun dan masukkan Nama Item / kata kunci untuk mendeteksi item yang mirip, menghitung harga rata-rata ideal, lalu menyeragamkan harganya secara otomatis.</p>
+      <div class="grid-2">
+        <div>
+          <label for="analisaAkun">Nama Akun</label>
+          <select id="analisaAkun" onchange="onAnalisaAkunChange()">
+            <option value="">Semua Akun</option>
+          </select>
+        </div>
+        <div>
+          <label for="analisaSatuan">Satuan (Wajib diperhatikan agar setara)</label>
+          <select id="analisaSatuan" onchange="jalankanAnalisaMirip()">
+            <option value="">Semua Satuan</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:10px;">
+        <label for="analisaKeyword">Nama Item / Kata Kunci Kemiripan</label>
+        <input type="text" id="analisaKeyword" placeholder="Contoh: MITSUBISHI TRITON, TOYOTA HILUX, KERTAS A4..." oninput="jalankanAnalisaMirip()">
+      </div>
+
+      <div id="analisaStatBox" class="price-global-summary" style="margin-top:12px;" hidden></div>
+
+      <div class="grid-2" style="margin-top:14px; align-items:end;">
+        <div>
+          <label for="analisaHargaIdeal">Harga Ideal Baru yang Akan Diterapkan (Rp)</label>
+          <input type="number" id="analisaHargaIdeal" min="0" step="1000" placeholder="0">
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" type="button" id="btnPakaiAvg" onclick="pakaiHargaRata('avg')" disabled>Gunakan Rata-Rata</button>
+          <button class="btn btn-outline btn-sm" type="button" id="btnPakaiWeighted" onclick="pakaiHargaRata('weighted')" disabled>Gunakan Rata-Rata Tertimbang</button>
+        </div>
+      </div>
+
+      <div id="statusAnalisaMirip" class="muted" style="margin-top:10px;" aria-live="polite"></div>
+      <div id="previewAnalisaMirip" class="price-global-summary" hidden></div>
+
+      <div style="margin-top:14px; overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:.85rem;">
+          <thead>
+            <tr>
+              <th style="width:40px; text-align:center;"><input type="checkbox" id="analisaCheckAll" checked onchange="toggleAllAnalisa(this.checked)"></th>
+              <th>Akun</th>
+              <th>Nama Item</th>
+              <th>Keterangan</th>
+              <th>Satuan</th>
+              <th style="text-align:center;">Kemiripan</th>
+              <th style="text-align:center;">Dipakai</th>
+              <th style="text-align:right;">Harga Saat Ini</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyAnalisaMirip"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer price-global-actions">
+      <button class="btn btn-outline" id="btnPreviewAnalisa" type="button" onclick="previewAnalisaMirip()">Hitung Pratinjau</button>
+      <button class="btn btn-danger" id="btnApplyAnalisa" type="button" onclick="applyAnalisaMirip()" disabled>Terapkan ke Semua Item Terpilih</button>
+      <button class="btn btn-outline" type="button" onclick="tutupAnalisaMirip()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalDetailRiwayat" class="modal" aria-hidden="true">
+  <div class="modal-content modal-history" role="dialog" aria-modal="true" aria-labelledby="judulDetailRiwayat">
+    <div class="modal-header">
+      <h3 id="judulDetailRiwayat">🕒 Detail Perubahan Harga Global</h3>
+      <button class="close" type="button" aria-label="Tutup" onclick="tutupDetailRiwayat()">&times;</button>
+    </div>
+    <div class="modal-body" id="bodyDetailRiwayat"></div>
+    <div class="modal-footer price-global-actions">
+      <button class="btn btn-danger" id="btnUndoDetailRiwayat" type="button" hidden>Kembalikan Harga Semula</button>
+      <button class="btn btn-outline" type="button" onclick="tutupDetailRiwayat()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<script src="prices.js"></script>
+</body>
+</html>
+

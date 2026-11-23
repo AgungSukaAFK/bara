@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Setting Departemen & Proyek - Budget 2027</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-brand">
+    <h1>⚙️ Setting Departemen &amp; Proyek</h1>
+    <div class="chip">Atur master data, departemen &amp; kuesioner aktif</div>
+  </div>
+  <nav class="top-nav" aria-label="Navigasi utama">
+    <a class="nav-pill" href="index.html">📝 Kuesioner</a>
+    <a class="nav-pill" href="converter.html">🔄 Converter</a>
+    <a class="nav-pill" href="admin.html">📊 Admin</a>
+    <a class="nav-pill" href="compare.html">⚖️ Compare Profit</a>
+    <a class="nav-pill" href="purchasing.html">🛒 Purchasing</a>
+    <a class="nav-pill" href="prices.html">💲 Harga Global</a>
+    <a class="nav-pill active" href="settings.html">⚙️ Setting</a>
+  </nav>
+</div>
+
+<div class="container">
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <div>
+        <h2 style="margin-bottom:4px;">💾 Backup All Data &amp; Restore Database (.json)</h2>
+        <p class="muted" style="margin:0;">Unduh cadangan penuh seluruh data sistem (Kuesioner 2027, Departemen, Proyek, Akun, GL, &amp; Audit) dalam format <code>.json</code> atau pulihkan dari file backup. Dilindungi password otorisasi.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-indigo" type="button" onclick="bukaModalBackupRestore('backup')">💾 Backup All Data (.json)</button>
+        <button class="btn btn-amber" type="button" onclick="bukaModalBackupRestore('restore')">♻️ Restore Data (.json)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="cardKuesionerPeriodControl">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
+      <div>
+        <h2 style="margin-bottom:4px;">🔒 Tutup Periode Pengisian Kuesioner</h2>
+        <p class="muted" style="margin:0;">Aktifkan untuk mengunci halaman <b>Kuesioner Budget 2027</b> bagi pengisi umum dan menampilkan pemberitahuan penutupan periode. Pengguna yang login memakai <b>Password Akses Admin</b> tetap dapat membuka &amp; mengedit kuesioner.</p>
+      </div>
+      <span id="kuesionerPeriodStatusBadge" class="badge-count-pill" style="font-size:.84rem;">🟢 Terbuka</span>
+    </div>
+    <label class="security-toggle" style="margin-top:8px;">
+      <input type="checkbox" id="chkKuesionerClosed" onchange="previewKuesionerPeriodControls()">
+      <span><b>Tutup periode pengisian kuesioner saat ini</b> (tampilkan pemberitahuan ditutup bagi non-admin)</span>
+    </label>
+    <div style="margin-top:10px;">
+      <label for="inputKuesionerClosedMessage">Pesan Pemberitahuan Saat Kuesioner Ditutup</label>
+      <textarea id="inputKuesionerClosedMessage" rows="2" oninput="previewKuesionerPeriodControls()" placeholder="Contoh: Waktu pengisian Kuesioner Budget 2027 sudah ditutup. Hubungi tim Finance / Admin apabila memerlukan akses revisi."></textarea>
+    </div>
+    <div id="kuesionerPeriodPreviewBox" class="price-global-match" style="margin-top:10px;">
+      Status saat ini: Kuesioner <b>TERBUKA</b> untuk semua departemen &amp; proyek.
+    </div>
+    <div style="margin-top:12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <button class="btn btn-success" type="button" id="btnSaveKuesionerPeriod" onclick="simpanStatusPeriodeKuesioner()">💾 Simpan Status Periode Kuesioner</button>
+      <span id="msgKuesionerPeriod" style="min-height:20px;"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🏭 Pengaturan Global Identitas Asset &amp; Depresiasi</h2>
+    <p class="muted">Berlaku otomatis untuk akun <b>Biaya Peralatan Kerja</b> dan <b>Biaya Perlengkapan Kantor</b> pada seluruh kuesioner, menu Purchasing, dan Ringkasan Depresiasi Admin/Excel.</p>
+    <div class="grid-2">
+      <div>
+        <label for="inputAssetThreshold">Batas Harga Minimal 1 Barang Menjadi Asset (Rp)</label>
+        <input type="number" id="inputAssetThreshold" min="0" step="500000" value="5000000">
+      </div>
+      <div>
+        <label for="inputDepreciationYears">Umur Ekonomis / Pembagi Depresiasi (Tahun)</label>
+        <input type="number" id="inputDepreciationYears" min="1" max="100" step="1" value="5">
+      </div>
+    </div>
+    <div id="assetDepRulePreview" class="price-global-match" style="margin-top:10px;">
+      Ketentuan saat ini: Barang &ge; Rp 5.000.000 = <b>Asset</b> &bull; Depresiasi Bulanan Otomatis = <b>Total Asset &divide; 5 Tahun &divide; 12 Bulan</b>
+    </div>
+    <div style="margin-top:12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <button class="btn btn-success" type="button" onclick="simpanAturanAssetDepresiasi()">💾 Simpan Aturan Asset &amp; Depresiasi</button>
+      <span id="msgAssetDep" style="min-height:20px;"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>➕ Tambah Departemen Baru</h2>
+    <div class="grid-2">
+      <div>
+        <label>Nama Departemen <span style="color:var(--danger)">*</span></label>
+        <input type="text" id="inputDept" placeholder="Contoh: MARKETING">
+      </div>
+      <div style="display:flex; align-items:end; gap:8px;">
+        <button class="btn btn-success" onclick="tambahDepartemen()">💾 Simpan Departemen</button>
+      </div>
+    </div>
+    <div id="msgDept" style="margin-top:8px; min-height:20px;"></div>
+  </div>
+
+  <div class="card">
+    <h2>➕ Tambah Proyek Baru</h2>
+    <div class="grid-2">
+      <div>
+        <label>Nama Proyek <span style="color:var(--danger)">*</span></label>
+        <input type="text" id="inputProyek" placeholder="Contoh: PROYEK XYZ">
+      </div>
+      <div style="display:flex; align-items:end; gap:8px;">
+        <button class="btn btn-success" onclick="tambahProyek()">💾 Simpan Proyek</button>
+      </div>
+    </div>
+    <div id="msgProyek" style="margin-top:8px; min-height:20px;"></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
+      <div>
+        <h2 style="margin-bottom:4px;">📚 Tambah &amp; Kelola Master Nama Akun</h2>
+        <p class="muted" style="margin:0;">Tambahkan atau ubah Nama Akun beserta kode COA GL dan Tipenya. Akun baru juga otomatis ditambahkan ke database apabila ditemukan saat Import Excel.</p>
+      </div>
+      <span id="masterAkunTotalBadge" class="badge-count-pill" style="font-size:.82rem;">0 akun</span>
+    </div>
+
+    <div class="grid-2" style="margin-top:10px;">
+      <div>
+        <label for="inputAkunNama">Nama Akun <span style="color:var(--danger)">*</span></label>
+        <input type="text" id="inputAkunNama" placeholder="Contoh: Biaya Sewa Genset / Biaya Legalitas">
+      </div>
+      <div>
+        <label for="inputAkunNoGl">No. Akun GL (Opsional)</label>
+        <input type="text" id="inputAkunNoGl" class="mon" placeholder="Contoh: 6000,19,01">
+      </div>
+      <div>
+        <label for="inputAkunTipe">Tipe Akun GL</label>
+        <select id="inputAkunTipe">
+          <option value="Beban">Beban</option>
+          <option value="Harga Pokok Penjualan">Harga Pokok Penjualan</option>
+          <option value="Beban lain-lain">Beban lain-lain</option>
+          <option value="Pendapatan lain">Pendapatan lain</option>
+        </select>
+      </div>
+      <div>
+        <label for="inputAkunKategori">Kategori Kuesioner</label>
+        <select id="inputAkunKategori">
+          <option value="Beban Operasional">Beban Operasional</option>
+          <option value="Harga Pokok Penjualan">Harga Pokok Penjualan</option>
+          <option value="Beban lain-lain">Beban lain-lain</option>
+          <option value="Pendapatan lain">Pendapatan lain</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+      <label style="display:flex;align-items:center;gap:8px;margin:0;font-size:.86rem;font-weight:600;cursor:pointer;">
+        <input type="checkbox" id="inputAkunEnableAll" checked>
+        Otomatis centang / aktifkan Nama Akun ini di semua Departemen
+      </label>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button class="btn btn-outline btn-sm" type="button" id="btnCancelEditAkun" onclick="batalEditMasterAkun()" hidden>✕ Batal Edit</button>
+        <button class="btn btn-success" type="button" id="btnSaveMasterAkun" onclick="simpanMasterAkun()">💾 Tambah Nama Akun</button>
+      </div>
+    </div>
+    <div id="msgMasterAkun" style="margin-top:8px; min-height:20px;"></div>
+
+    <div class="table-toolbar" style="margin-top:12px;">
+      <div class="search-box">
+        <input type="search" id="searchMasterAkun" placeholder="🔍 Cari nama akun, No. Akun GL, tipe, atau kategori..." oninput="renderMasterAkunList()">
+      </div>
+    </div>
+    <div class="modal-table-scroll" style="max-height:360px;">
+      <table class="conv-map-table">
+        <thead>
+          <tr>
+            <th style="width:45px;text-align:center;">No</th>
+            <th>Nama Akun</th>
+            <th style="width:150px;">No. Akun GL</th>
+            <th style="width:170px;">Tipe Akun</th>
+            <th style="width:170px;">Kategori</th>
+            <th style="width:140px;text-align:center;">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyMasterAkun"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
+      <div>
+        <h2 style="margin-bottom:4px;">🔗 Mapping Departemen ↔ Proyek</h2>
+        <p class="muted" style="margin:0;">Pilih proyek-proyek yang tersedia untuk setiap departemen dalam tampilan tabel matriks. Klik kotak centang di header proyek atau tombol di akhir baris untuk menandai sekaligus.</p>
+      </div>
+      <span id="mappingSummaryBadge" class="badge-count-pill" style="font-size:.82rem;">0 dept &bull; 0 proyek</span>
+    </div>
+
+    <div class="table-toolbar" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+      <div class="search-box" style="flex:1;min-width:220px;">
+        <input type="search" id="searchMappingMatrix" placeholder="🔍 Cari departemen atau nama proyek..." oninput="renderMapping()">
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <select id="filterMappingDept" onchange="renderMapping()" style="min-width:170px;padding:7px 10px;font-size:.83rem;">
+          <option value="">Semua Departemen</option>
+        </select>
+        <button class="btn btn-outline btn-sm" type="button" onclick="pilihSemuaMapping()">✅ Tandai Semua</button>
+        <button class="btn btn-outline btn-sm" type="button" onclick="kosongkanSemuaMapping()">❌ Hapus Semua</button>
+        <button class="btn btn-success btn-sm" type="button" onclick="simpanMapping()">💾 Simpan Mapping</button>
+      </div>
+    </div>
+
+    <div id="mappingContainer" class="modal-table-scroll" style="max-height:420px;"></div>
+    <div id="msgMapping" style="margin-top:10px; min-height:20px;"></div>
+  </div>
+
+  <div class="card" id="cardSiteMapping">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
+      <div>
+        <h2 style="margin-bottom:4px;">🔗 Penyamaan Nama Site (Excel Forecast ↔ Proyek Budget)</h2>
+        <p class="muted" style="margin:0;">Samakan nama <b>Site</b> dari Excel Forecast Marketing (contoh: <code>HO</code> → <code>Jakarta</code>, <code>IPT Tabang</code> → <code>AMM IPT Tabang</code>) ke nama <b>Proyek Kuesioner</b> agar perhitungan Laba/Rugi di menu <a href="compare.html">Compare Profit</a> tergabung akurat.</p>
+      </div>
+      <span id="siteMappingSummaryBadge" class="badge-count-pill" style="font-size:.82rem;">0 site</span>
+    </div>
+
+    <div class="table-toolbar" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+      <div class="search-box" style="flex:1;min-width:220px;">
+        <input type="search" id="searchSiteMapping" placeholder="🔍 Cari nama site forecast atau proyek budget..." oninput="renderSiteMapping()">
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <select id="filterSiteMappingStatus" onchange="renderSiteMapping()" style="min-width:190px;padding:7px 10px;font-size:.83rem;">
+          <option value="all">Semua Site Forecast</option>
+          <option value="mapped">Sudah Disamakan ke Proyek</option>
+          <option value="unmapped">Belum Disamakan / Khusus Forecast</option>
+          <option value="custom">Hanya Aturan Custom Manual</option>
+        </select>
+        <button class="btn btn-outline btn-sm" type="button" onclick="autoSuggestSiteMapping()">🪄 Deteksi Otomatis</button>
+        <button class="btn btn-outline btn-sm" type="button" onclick="resetSiteMappingOverrides()">↺ Reset Custom</button>
+        <button class="btn btn-success btn-sm" type="button" onclick="simpanSiteMapping()">💾 Simpan Penyamaan Site</button>
+      </div>
+    </div>
+
+    <div class="site-map-manual-bar">
+      <strong style="font-size:.81rem;color:#1e3a8a;">➕ Tambah Aturan Manual:</strong>
+      <input type="text" id="inputManualForecastSite" placeholder="Nama Site di Excel Forecast (misal: HO / BRCB)" style="flex:1;min-width:210px;padding:6px 10px;font-size:.83rem;">
+      <span style="font-weight:700;color:#64748b;">→</span>
+      <select id="selectManualBudgetProyek" style="width:auto;min-width:210px;padding:6px 10px;font-size:.83rem;">
+        <option value="">-- Pilih Proyek Budget --</option>
+      </select>
+      <button class="btn btn-primary btn-sm" type="button" onclick="tambahRuleSiteMappingManual()">➕ Tambah &amp; Terapkan</button>
+    </div>
+
+    <div class="modal-table-scroll" style="max-height:430px;">
+      <table id="tabelForecastSiteMap" class="conv-map-table">
+        <thead>
+          <tr>
+            <th style="width:45px;text-align:center;">No</th>
+            <th style="min-width:210px;">Nama Site di Excel Forecast</th>
+            <th style="min-width:250px;">Disamakan dengan Proyek Kuesioner / Budget</th>
+            <th style="width:175px;text-align:center;">Status Mapping</th>
+            <th style="width:90px;text-align:center;">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyForecastSiteMap"></tbody>
+      </table>
+    </div>
+    <div id="msgSiteMapping" style="margin-top:10px; min-height:20px;"></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
+      <div>
+        <h2 style="margin-bottom:4px;">✅ Nama Akun Kuesioner per Departemen</h2>
+        <p class="muted" style="margin:0;">Tentukan nama akun yang harus diisi oleh setiap departemen dalam bentuk tabel ringkas. Akun yang tidak dicentang tidak akan ditampilkan pada formulir departemen tersebut.</p>
+      </div>
+      <span id="aktifSummaryBadge" class="badge-count-pill" style="font-size:.82rem;">0 akun &bull; 0 dept</span>
+    </div>
+
+    <div class="table-toolbar" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+      <div class="search-box" style="flex:1;min-width:220px;">
+        <input type="search" id="searchAktifAkun" placeholder="🔍 Cari nama akun, No. Akun GL, atau kategori..." oninput="renderAktif()">
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <select id="filterAktifDept" onchange="renderAktif()" style="min-width:175px;padding:7px 10px;font-size:.83rem;">
+          <option value="">Semua Departemen</option>
+        </select>
+        <select id="filterAktifStatus" onchange="renderAktif()" style="min-width:165px;padding:7px 10px;font-size:.83rem;">
+          <option value="all">Semua Status</option>
+          <option value="checked">Sudah Dicentang</option>
+          <option value="unchecked">Belum Dicentang</option>
+        </select>
+        <button class="btn btn-outline btn-sm" type="button" onclick="pilihSemua()">✅ Pilih Semua</button>
+        <button class="btn btn-outline btn-sm" type="button" onclick="kosongkanSemuaAktif()">❌ Kosongkan</button>
+        <button class="btn btn-success btn-sm" type="button" onclick="simpanAktif()">💾 Simpan Pilihan Akun</button>
+      </div>
+    </div>
+
+    <div id="activeContainer" class="modal-table-scroll" style="max-height:460px;"></div>
+    <div id="msgAktif" style="margin-top:10px; min-height:20px;"></div>
+  </div>
+
+  <div class="card">
+    <h2>🔐 Password Admin</h2>
+    <p class="muted">Password melindungi ringkasan, hasil, ekspor, dan perubahan pengaturan. Jika dimatikan, bagian tersebut dapat diakses tanpa password.</p>
+    <label class="security-toggle">
+      <input type="checkbox" id="adminPasswordEnabled" onchange="togglePasswordFields()">
+      Gunakan password untuk halaman admin
+    </label>
+    <div id="adminPasswordFields" hidden>
+      <div id="currentPasswordField" hidden>
+        <label for="currentAdminPassword">Password saat ini</label>
+        <input type="password" id="currentAdminPassword" autocomplete="current-password">
+      </div>
+      <div>
+        <label for="newAdminPassword">Password baru</label>
+        <input type="password" id="newAdminPassword" autocomplete="new-password" minlength="8">
+      </div>
+    </div>
+    <div style="margin-top:12px;">
+      <button class="btn btn-success" onclick="simpanPasswordAdmin()">💾 Simpan Keamanan</button>
+    </div>
+    <div id="securityStatus" class="muted" style="margin-top:8px; min-height:20px;"></div>
+  </div>
+
+  <div class="card">
+    <h2>ℹ️ Keterangan</h2>
+    <ul class="muted">
+      <li>Departemen, proyek, dan pilihan akun disimpan permanen dalam database online.</li>
+      <li>Departemen atau Proyek yang sudah digunakan dalam pengisian kuesioner tidak dapat dihapus.</li>
+      <li>Jika seorang pengguna memilih Departemen "GA", maka hanya Proyek yang di-mapping ke GA yang akan muncul di dropdown.</li>
+      <li>Hanya nama akun yang dicentang untuk departemen terpilih yang muncul di formulir.</li>
+    </ul>
+  </div>
+
+  <p class="muted" style="text-align:center; margin-top:20px;">
+    <a href="admin.html">← Kembali ke Admin / Ringkasan</a> &nbsp;|&nbsp;
+    <a href="prices.html">💲 Pengaturan Harga Global</a> &nbsp;|&nbsp;
+    <a href="/">← Kembali ke Kuesioner</a>
+  </p>
+
+</div>
+
+<!-- Modal Backup All Data (.json) & Restore Data (.json) dengan Proteksi Password HARIZALGANTENG -->
+<div id="modalBackupRestore" class="modal" aria-hidden="true" style="z-index:1250;">
+  <div class="modal-content" style="max-width:560px;width:95vw;height:auto;margin:8vh auto;" role="dialog" aria-modal="true" aria-labelledby="judulBackupRestore">
+    <div class="modal-header">
+      <h3 id="judulBackupRestore">💾 Backup &amp; Restore All Data (.json)</h3>
+      <button class="close" type="button" aria-label="Tutup" onclick="tutupModalBackupRestore()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:18px 20px;">
+      <div class="gl-tabs" style="margin-bottom:14px;">
+        <button type="button" class="gl-tab-btn active" id="tabBtnBackupMode" onclick="switchBackupRestoreTab('backup')">💾 Download Backup (.json)</button>
+        <button type="button" class="gl-tab-btn" id="tabBtnRestoreMode" onclick="switchBackupRestoreTab('restore')">♻️ Restore Data (.json)</button>
+      </div>
+
+      <div id="panelBackupInfo">
+        <div class="keterangan" style="margin-bottom:12px;">
+          <strong>Backup All Data (.json):</strong><br>
+          Mengunduh seluruh data sistem secara utuh dalam format <code>.json</code> (seluruh pengisian Kuesioner 2027 semua Departemen &amp; Proyek, Pengaturan Departemen/Proyek/Akun, Aturan Asset &amp; Depresiasi, Master GL kustom, serta Riwayat Audit).
+        </div>
+      </div>
+
+      <div id="panelRestoreInfo" style="display:none;">
+        <div class="keterangan" style="margin-bottom:12px;border-left-color:#d97706;background:#fffbeb;">
+          <strong>Restore Data dari File (.json):</strong><br>
+          Pilih file <code>.json</code> hasil backup untuk memulihkan data kuesioner, pengaturan departemen/proyek, dan histori sistem.
+        </div>
+        <div class="detail-field" style="margin-bottom:10px;">
+          <label for="inputRestoreJsonFile">1. Pilih File Backup (.json)</label>
+          <input type="file" id="inputRestoreJsonFile" accept=".json,application/json" onchange="handleRestoreFilePreview(this)">
+        </div>
+        <div id="restoreFileSummaryBox" class="price-global-match" style="display:none;margin-bottom:10px;font-size:.82rem;"></div>
+        <div class="detail-field" style="margin-bottom:12px;">
+          <label for="selectRestoreDataMode">2. Mode Pemulihan (Restore)</label>
+          <select id="selectRestoreDataMode">
+            <option value="replace">Pulihkan Penuh / Timpa Semua Data Saat Ini (Default)</option>
+            <option value="merge">Gabungkan (Merge) dengan Data yang Sudah Ada</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="detail-field">
+        <label for="inputBackupRestorePassword">🔐 Password Otorisasi (Wajib untuk Download Backup &amp; Restore):</label>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input type="password" id="inputBackupRestorePassword" placeholder="Masukkan password otorisasi..." autocomplete="off" onkeydown="if(event.key==='Enter'){ event.preventDefault(); eksekusiBackupRestore(); }">
+          <button class="btn btn-outline btn-sm" type="button" onclick="toggleBackupRestorePasswordVisibility()" title="Tampilkan/Sembunyikan password">👁️</button>
+        </div>
+      </div>
+      <div id="errBackupRestore" class="err-msg" style="margin-top:8px;font-size:.84rem;min-height:18px;"></div>
+    </div>
+    <div class="modal-footer price-global-actions">
+      <button class="btn btn-outline" type="button" onclick="tutupModalBackupRestore()">Batal</button>
+      <button class="btn btn-primary" type="button" id="btnSubmitBackupRestore" onclick="eksekusiBackupRestore()">💾 Download Backup (.json)</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastContainer" class="toast-container" aria-live="polite"></div>
+<script src="settings.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+node_modules
+.git
+.github
+.vercel
+.env
+.env.*
+*.xlsx
+*.xls
+*.py
+*.bat
+__pycache__
+Backup_*.json
+scripts
+CLAUDE.md
