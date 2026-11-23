@@ -1111,40 +1111,52 @@ function verifyAdminPassword(password, storedHash) {
   return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 }
 
-function extractBasicAuthPassword(req) {
-  const match = String((req && req.headers && req.headers.authorization) || "").match(/^Basic\s+(.+)$/i);
-  if (!match) return "";
-  try {
-    return Buffer.from(match[1], "base64").toString("utf8").split(":").slice(1).join(":");
-  } catch (e) {
-    return "";
-  }
-}
-
-function isAdminAuthorized(req) {
-  if (!settings.admin_password_enabled || !settings.admin_password_hash) return true;
-  const password = extractBasicAuthPassword(req);
-  if (!password) return false;
-  return verifyAdminPassword(password, settings.admin_password_hash);
-}
-
-function hasClosedKuesionerAdminAccess(req, explicitPassword) {
-  const basicPw = extractBasicAuthPassword(req);
-  const candidates = [explicitPassword, basicPw].map(function (v) { return String(v || ""); }).filter(Boolean);
-  for (let i = 0; i < candidates.length; i++) {
-    const pw = candidates[i];
-    if (settings.admin_password_enabled && settings.admin_password_hash) {
-      if (verifyAdminPassword(pw, settings.admin_password_hash) || pw === "HARIZALGANTENG") return true;
-    } else {
-      if (pw === "HARIZALGANTENG") return true;
+function parseCookies(cookieHeader) {
+  const list = {};
+  if (!cookieHeader) return list;
+  cookieHeader.split(";").forEach(function (cookie) {
+    const parts = cookie.split("=");
+    const name = (parts.shift() || "").trim();
+    if (name) {
+      list[name] = decodeURIComponent(parts.join("=").trim());
     }
-  }
-  return false;
+  });
+  return list;
 }
 
-function denyIfKuesionerClosed(req, res, explicitPassword) {
+function getSessionUser(req) {
+  // 1. Cek dari cookie browser budget_session
+  const cookies = parseCookies(req && req.headers && req.headers.cookie);
+  if (cookies.budget_session) {
+    const user = db.verifySessionToken(cookies.budget_session);
+    if (user) return user;
+  }
+  // 2. Cek dari header Authorization: Bearer <token>
+  const authHeader = (req && req.headers && req.headers.authorization) || "";
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (match) {
+    const user = db.verifySessionToken(match[1]);
+    if (user) return user;
+  }
+  return null;
+}
+
+function setSessionCookie(res, token) {
+  const maxAge = 7 * 24 * 60 * 60; // 7 hari
+  res.setHeader("Set-Cookie", "budget_session=" + encodeURIComponent(token) + "; Path=/; Max-Age=" + maxAge + "; HttpOnly; SameSite=Lax");
+}
+
+function clearSessionCookie(res) {
+  res.setHeader("Set-Cookie", "budget_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax");
+}
+
+function hasClosedKuesionerAdminAccess(req) {
+  return !!(req && req.user && req.user.role === "admin");
+}
+
+function denyIfKuesionerClosed(req, res) {
   if (!settings.kuesioner_closed) return false;
-  if (hasClosedKuesionerAdminAccess(req, explicitPassword)) return false;
+  if (hasClosedKuesionerAdminAccess(req)) return false;
   const msg = String(settings.kuesioner_closed_message || DEFAULT_KUESIONER_CLOSED_MESSAGE).trim() || DEFAULT_KUESIONER_CLOSED_MESSAGE;
   res.writeHead(403, { "Content-Type": "application/json" });
   res.end(JSON.stringify({
@@ -1156,23 +1168,26 @@ function denyIfKuesionerClosed(req, res, explicitPassword) {
 }
 
 function denyAdminRequest(req, res, url) {
-  const protectedEndpoint =
-    url.startsWith("/api/submissions") || url === "/api/summary" ||
-    url === "/api/export.csv" || url === "/api/export-excel" ||
-    url === "/api/export-kuesioner-excel" ||
-    url.startsWith("/api/detail-items/global-price") ||
-    (url.startsWith("/api/forecast") && url !== "/api/forecast/template-excel" && !(url === "/api/forecast/sites" && req.method === "GET")) ||
-    url.startsWith("/api/compare") ||
-    (url.startsWith("/api/gl-master") && req.method !== "GET") ||
+  const adminOnlyEndpoint =
     (url.startsWith("/api/settings") && req.method !== "GET") ||
+    url === "/api/backup-all" || url === "/api/restore-all" ||
+    url === "/api/submissions/delete" ||
+    url.startsWith("/api/submissions/split") ||
+    url.startsWith("/api/submissions/move") ||
+    url.startsWith("/api/kuesioner/move-department") ||
+    url.startsWith("/api/submissions/purchasing") ||
+    url.startsWith("/api/submissions/no-sumber") ||
+    url.startsWith("/api/submissions/sync-gl") ||
+    url === "/api/submissions/update-item-gl" ||
+    (url.startsWith("/api/forecast") && req.method !== "GET") ||
+    (url.startsWith("/api/detail-items/global-price") && req.method !== "GET") ||
+    (url.startsWith("/api/gl-master") && req.method !== "GET") ||
     (url === "/api/security" && req.method !== "GET");
-  if (!protectedEndpoint) return false;
-  if (!isAdminAuthorized(req)) {
-    res.writeHead(401, {
-      "Content-Type": "application/json",
-      "WWW-Authenticate": 'Basic realm="Budget 2027 Admin", charset="UTF-8"'
-    });
-    res.end(JSON.stringify({ error: "Autentikasi admin diperlukan" }));
+
+  if (!adminOnlyEndpoint) return false;
+  if (!req.user || req.user.role !== "admin") {
+    res.writeHead(403, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ error: "Akses ditolak. Tindakan ini memerlukan role Admin." }));
     return true;
   }
   return false;
@@ -2070,6 +2085,97 @@ async function handleRequest(req, res) {
     res.setHeader("Pragma", "no-cache");
     res.setHeader("Expires", "0");
   }
+
+  // --- Identifikasi User dari Sesi Lourdes ---
+  req.user = getSessionUser(req);
+
+  // --- API: Login ke Supabase Lourdes ---
+  if (url === "/api/auth/login" && req.method === "POST") {
+    let body = "";
+    req.on("data", function (c) { body += c; });
+    req.on("end", async function () {
+      try {
+        const d = JSON.parse(body || "{}");
+        const authResult = await db.authenticateUser(d.email, d.password);
+        if (!authResult.ok) {
+          res.writeHead(401, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: authResult.error }));
+          return;
+        }
+        const sessionToken = db.createSessionToken(authResult.user);
+        setSessionCookie(res, sessionToken);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({
+          ok: true,
+          user: authResult.user,
+          token: sessionToken
+        }));
+      } catch (e) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Gagal memproses autentikasi: " + e.message }));
+      }
+    });
+    return;
+  }
+
+  // --- API: Info User Login Sekarang ---
+  if (url === "/api/auth/me" && req.method === "GET") {
+    if (!req.user) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ user: null, error: "Belum login" }));
+      return;
+    }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ user: req.user }));
+    return;
+  }
+
+  // --- API: Logout ---
+  if (url === "/api/auth/logout" && req.method === "POST") {
+    clearSessionCookie(res);
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  // --- Gerbang Halaman Web (Redirect ke /login.html jika belum login) ---
+  const isHtmlPage = url === "/" || url.endsWith(".html");
+  if (isHtmlPage) {
+    if (url === "/login.html") {
+      if (req.user) {
+        res.writeHead(302, { Location: "/index.html" });
+        res.end();
+        return;
+      }
+    } else {
+      if (!req.user) {
+        const nextTarget = (url === "/" ? "/index.html" : req.url);
+        res.writeHead(302, { Location: "/login.html?next=" + encodeURIComponent(nextTarget) });
+        res.end();
+        return;
+      }
+    }
+  }
+
+  // --- API Guard: Semua endpoint /api/* (kecuali public) wajib terautentikasi ---
+  if (url.startsWith("/api/")) {
+    if (!req.user) {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Sesi login diperlukan. Silakan login kembali.", require_login: true }));
+      return;
+    }
+
+    // Role Guard: Viewer tidak diizinkan submit form
+    if (req.user.role === "viewer" && (url === "/api/submit" || url === "/api/submit-multi-proyek" || url === "/api/import-excel")) {
+      res.writeHead(403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Akses ditolak. Akun dengan role Viewer hanya memiliki hak baca (read-only)." }));
+      return;
+    }
+  }
+
+  // Cek otorisasi Admin sebelum melakukan pemuatan / mutasi DB
+  if (denyAdminRequest(req, res, url)) return;
+
   const dbScopes = getRequiredDbScopes(url, req.method);
   if (dbScopes) {
     try {
@@ -2082,7 +2188,6 @@ async function handleRequest(req, res) {
       return;
     }
   }
-  if (denyAdminRequest(req, res, url)) return;
 
   // --- API: daftar departemen (dari settings) ---
   if (url === "/api/departemen" && req.method === "GET") {
@@ -2880,19 +2985,13 @@ async function handleRequest(req, res) {
     return;
   }
 
-  // --- API: Backup All Data (.json) & Restore Data (.json) dengan Proteksi Password HARIZALGANTENG ---
+  // --- API: Backup All Data (.json) & Restore Data (.json) (Admin Role) ---
   if (url === "/api/backup-all" && req.method === "POST") {
     let body = "";
     req.on("data", function (c) { body += c; });
     req.on("end", function () {
       try {
         const payload = JSON.parse(body || "{}");
-        const password = String(payload.password || "");
-        if (password !== "HARIZALGANTENG") {
-          res.writeHead(403, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: "Password otorisasi salah! Masukkan password yang benar untuk mengunduh Backup." }));
-          return;
-        }
 
         const totalBudget = (submissions || []).reduce(function (s, sub) {
           return s + toNum(sub && sub.total_tahunan);
@@ -2948,12 +3047,6 @@ async function handleRequest(req, res) {
     req.on("end", async function () {
       try {
         const payload = JSON.parse(body || "{}");
-        const password = String(payload.password || "");
-        if (password !== "HARIZALGANTENG") {
-          res.writeHead(403, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: "Password otorisasi salah! Masukkan password yang benar untuk melakukan Restore." }));
-          return;
-        }
 
         const restoreMode = payload.mode === "merge" ? "merge" : "replace";
         const rawBackup = payload.backup;
@@ -4148,19 +4241,13 @@ async function handleRequest(req, res) {
     return;
   }
 
-  // --- API: Hapus satu pengisian kuesioner dengan Proteksi Password HARIZALGANTENG ---
+  // --- API: Hapus satu pengisian kuesioner (Admin Role) ---
   if (url === "/api/submissions/delete" && req.method === "POST") {
     let body = "";
     req.on("data", function (c) { body += c; });
     req.on("end", async function () {
       try {
         const payload = JSON.parse(body || "{}");
-        const password = String(payload.password || "");
-        if (password !== "HARIZALGANTENG") {
-          res.writeHead(403, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: "Password otorisasi salah! Masukkan password yang benar untuk menghapus kuesioner." }));
-          return;
-        }
         const subId = String(payload.id || "").trim();
         const dept = String(payload.departemen || "").trim();
         const proyek = String(payload.proyek || "").trim();
@@ -5183,22 +5270,7 @@ async function handleRequest(req, res) {
     req.on("end", async function () {
       try {
         const d = JSON.parse(body || "{}");
-        if (denyIfKuesionerClosed(req, res, d.password)) return;
-        if (settings.admin_password_enabled && settings.admin_password_hash && !isAdminAuthorized(req)) {
-          const pw = String(d.password || "");
-          const okMaster = pw === "HARIZALGANTENG";
-          const okAdminPw = !!(pw && verifyAdminPassword(pw, settings.admin_password_hash));
-          if (!pw) {
-            res.writeHead(401, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: "Password otorisasi diperlukan untuk memindahkan item antar departemen." }));
-            return;
-          }
-          if (!okMaster && !okAdminPw) {
-            res.writeHead(403, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: "Password otorisasi salah! Pemindahan departemen ditolak." }));
-            return;
-          }
-        }
+        if (denyIfKuesionerClosed(req, res)) return;
         const out = await executeMoveDepartmentTransfer(d);
         if (out.status !== 200) {
           res.writeHead(out.status, { "Content-Type": "application/json" });

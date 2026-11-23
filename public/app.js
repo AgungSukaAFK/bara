@@ -15,7 +15,6 @@ let deptAkunMap = {}; // dept -> [nama akun, ...] yang ditampilkan
 let detailItemsMap = {}; // namaAkun -> array of detail items
 let akunIndexEditing = null;
 let detailEditItemIndex = null;
-const MOVE_ALL_ACCOUNT_PASSWORD = "HARIZALGANTENG";
 let pendingMoveAllContext = null;
 let pendingMoveDeptContext = null;
 let securityEnabled = false;
@@ -699,13 +698,10 @@ async function loadSelectedSubmission(loadOpts){
         }
         return;
       }
-      const password = window.prompt("Masukkan password admin untuk membuka pengisian tersimpan:");
-      if(!password) throw new Error("Password admin diperlukan untuk mengedit pengisian.");
-      adminAuthorization = createAdminAuthorization(password);
-      try{
-        if(typeof sessionStorage !== "undefined") sessionStorage.setItem("budget2027_admin_auth", adminAuthorization);
-      }catch(_e){}
-      response = await fetch(url, { cache: "no-store", headers:{Authorization:adminAuthorization} });
+      if(response.status === 401){
+        window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+        return;
+      }
     }
     const result = await response.json();
     if(requestId !== submissionLoadRequestId) return;
@@ -1695,14 +1691,6 @@ function toggleMoveAllPasswordVisibility(){
 }
 
 function konfirmasiPasswordMoveAll(){
-  const inp = document.getElementById("inputMoveAllPassword");
-  const errEl = document.getElementById("errMoveAllPassword");
-  const entered = inp ? String(inp.value || "") : "";
-  if(entered !== MOVE_ALL_ACCOUNT_PASSWORD){
-    if(errEl) errEl.textContent = "❌ Password salah! Pindah semua akun ditolak.";
-    if(inp){ inp.focus(); inp.select(); }
-    return;
-  }
   const ctx = pendingMoveAllContext;
   tutupModalPasswordMoveAll();
   if(ctx) executeMoveAllItems(ctx.sourceAkun, ctx.targetAkun);
@@ -2175,18 +2163,14 @@ function getGlobalPriceCriteria(){
 }
 
 async function requestGlobalPrice(body){
-  const headers = {"Content-Type":"application/json"};
-  if(adminAuthorization) headers.Authorization = adminAuthorization;
-  let response = await fetch("/api/detail-items/global-price", {method:"POST", headers, body:JSON.stringify(body)});
+  let response = await fetch("/api/detail-items/global-price", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
   if(response.status === 401){
-    const password = window.prompt("Masukkan password admin untuk mengubah harga global:");
-    if(!password) throw new Error("Password admin diperlukan untuk harga global.");
-    adminAuthorization = createAdminAuthorization(password);
-    response = await fetch("/api/detail-items/global-price", {
-      method:"POST",
-      headers:Object.assign({}, headers, {Authorization:adminAuthorization}),
-      body:JSON.stringify(body)
-    });
+    window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+    throw new Error("Sesi login berakhir. Mengalihkan ke login...");
   }
   const result = await response.json();
   if(!response.ok) throw new Error(result.error || "Gagal memproses harga global.");
@@ -2466,20 +2450,9 @@ function simpan(){
     body: JSON.stringify(payload)
   })
   .then(async response=>{
-    if(response.status === 401 && editingExisting){
-      const password = window.prompt("Masukkan password admin untuk menyimpan perubahan:");
-      if(!password) return {ok:false,error:"Password admin diperlukan untuk mengedit pengisian."};
-      adminAuthorization = createAdminAuthorization(password);
-      try{
-        if(typeof sessionStorage !== "undefined") sessionStorage.setItem("budget2027_admin_auth", adminAuthorization);
-      }catch(_e){}
-      const retry = await fetch("/api/submit",{
-        method:"POST",
-        cache:"no-store",
-        headers:Object.assign({}, headers, {Authorization:adminAuthorization}),
-        body:JSON.stringify(payload)
-      });
-      return retry.json();
+    if(response.status === 401){
+      window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+      return {ok:false, error:"Sesi login berakhir. Mengalihkan ke login..."};
     }
     return response.json();
   })
@@ -3427,14 +3400,8 @@ async function konfirmasiApplyImportExcel(){
 
       let response = await fetch("/api/submit-multi-proyek", { method: "POST", headers, body: bodyJson });
       if(response.status === 401){
-        const password = window.prompt("Sebagian proyek sudah tersimpan di server. Masukkan password admin untuk memperbarui:");
-        if(!password) throw new Error("Password admin diperlukan untuk memperbarui proyek yang sudah ada di server.");
-        adminAuthorization = createAdminAuthorization(password);
-        response = await fetch("/api/submit-multi-proyek", {
-          method: "POST",
-          headers: Object.assign({}, headers, { Authorization: adminAuthorization }),
-          body: bodyJson
-        });
+        window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+        throw new Error("Sesi login berakhir. Mengalihkan ke login...");
       }
       const res = await response.json();
       if(!response.ok || !res.ok){
@@ -3620,7 +3587,7 @@ window.resolveConfirmYesNo = resolveConfirmYesNo;
 window.tutupHargaGlobal = closeHargaGlobal;
 window.closeHargaGlobal = closeHargaGlobal;
 
-// ---------- Backup All Data (.json) & Restore Data (.json) [Password: HARIZALGANTENG] ----------
+// ---------- Backup All Data (.json) & Restore Data (.json) (Admin Role) ----------
 let currentBackupRestoreTab = "backup";
 let parsedRestoreBackupPayload = null;
 
@@ -3719,12 +3686,6 @@ async function eksekusiBackupRestore(){
   const btnSubmit = document.getElementById("btnSubmitBackupRestore");
   const password = pwInput ? String(pwInput.value || "") : "";
 
-  if(password !== MOVE_ALL_ACCOUNT_PASSWORD){
-    if(errEl) errEl.textContent = "❌ Password salah! Masukkan password otorisasi yang benar.";
-    if(pwInput){ try{ pwInput.focus(); pwInput.select(); }catch(_e){} }
-    return;
-  }
-
   if(errEl) errEl.textContent = "";
 
   if(currentBackupRestoreTab === "backup"){
@@ -3732,8 +3693,7 @@ async function eksekusiBackupRestore(){
     try{
       const resp = await fetch("/api/backup-all", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password })
+        headers: { "Content-Type": "application/json" }
       });
       const res = await resp.json();
       if(!resp.ok || !res.ok) throw new Error(res.error || "Gagal mengambil data backup.");

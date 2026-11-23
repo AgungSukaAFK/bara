@@ -2965,9 +2965,8 @@
   }
 
   // =====================================================
-  // BACKUP ALL DATA (.JSON) & RESTORE DATA (.JSON) [PASSWORD: HARIZALGANTENG]
+  // BACKUP ALL DATA (.JSON) & RESTORE DATA (.JSON) (Admin Role)
   // =====================================================
-  const BACKUP_RESTORE_PASSWORD = "HARIZALGANTENG";
   let currentBackupRestoreTab = "backup";
   let parsedRestoreBackupPayload = null;
 
@@ -3066,12 +3065,6 @@
     const btnSubmit = document.getElementById("btnSubmitBackupRestore");
     const password = pwInput ? String(pwInput.value || "") : "";
 
-    if (password !== BACKUP_RESTORE_PASSWORD) {
-      if (errEl) errEl.textContent = "❌ Password salah! Masukkan password otorisasi yang benar.";
-      if (pwInput) { try { pwInput.focus(); pwInput.select(); } catch (_e) {} }
-      return;
-    }
-
     if (errEl) errEl.textContent = "";
 
     if (currentBackupRestoreTab === "backup") {
@@ -3079,8 +3072,7 @@
       try {
         const resp = await fetch("/api/backup-all", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ password })
+          headers: { "Content-Type": "application/json" }
         });
         const res = await resp.json();
         if (!resp.ok || !res.ok) throw new Error(res.error || "Gagal mengambil data backup.");

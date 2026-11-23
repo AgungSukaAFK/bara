@@ -18,17 +18,10 @@ try{
 async function fetchMutateWithAuth(url, options){
   const opts = Object.assign({ cache: "no-store" }, options || {});
   opts.headers = Object.assign({}, opts.headers || {});
-  if(adminAuthorization) opts.headers.Authorization = adminAuthorization;
   let response = await fetch(url, opts);
   if(response.status === 401){
-    const password = window.prompt("Masukkan password admin untuk mengubah pengaturan:");
-    if(!password) throw new Error("Autentikasi admin diperlukan.");
-    adminAuthorization = basicAuthHeader(password);
-    try{
-      if(typeof sessionStorage !== "undefined") sessionStorage.setItem("budget2027_admin_auth", adminAuthorization);
-    }catch(_e){}
-    opts.headers.Authorization = adminAuthorization;
-    response = await fetch(url, opts);
+    window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+    throw new Error("Sesi login berakhir. Mengalihkan ke login...");
   }
   const data = await response.json();
   if(!response.ok) throw new Error(data.error || "Permintaan gagal.");
@@ -899,7 +892,7 @@ async function simpanAturanAssetDepresiasi(){
 }
 window.simpanAturanAssetDepresiasi = simpanAturanAssetDepresiasi;
 
-// ---------- Backup All Data (.json) & Restore Data (.json) [Password: HARIZALGANTENG] ----------
+// ---------- Backup All Data (.json) & Restore Data (.json) (Admin Role) ----------
 let currentBackupRestoreTab = "backup";
 let parsedRestoreBackupPayload = null;
 
@@ -998,12 +991,6 @@ async function eksekusiBackupRestore(){
   const btnSubmit = document.getElementById("btnSubmitBackupRestore");
   const password = pwInput ? String(pwInput.value || "") : "";
 
-  if(password !== "HARIZALGANTENG"){
-    if(errEl) errEl.textContent = "❌ Password salah! Masukkan password otorisasi yang benar.";
-    if(pwInput){ try{ pwInput.focus(); pwInput.select(); }catch(_e){} }
-    return;
-  }
-
   if(errEl) errEl.textContent = "";
 
   if(currentBackupRestoreTab === "backup"){
@@ -1011,8 +998,7 @@ async function eksekusiBackupRestore(){
     try{
       const resp = await fetch("/api/backup-all", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password })
+        headers: { "Content-Type": "application/json" }
       });
       const res = await resp.json();
       if(!resp.ok || !res.ok) throw new Error(res.error || "Gagal mengambil data backup.");

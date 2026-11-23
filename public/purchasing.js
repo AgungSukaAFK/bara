@@ -40,14 +40,10 @@ function createAdminAuthorization(password) {
 async function fetchWithAdminAuth(url, options) {
   const opts = Object.assign({}, options || {});
   opts.headers = Object.assign({}, opts.headers || {});
-  if (adminAuthorization) opts.headers.Authorization = adminAuthorization;
   let response = await fetch(url, opts);
   if (response.status === 401) {
-    const password = window.prompt("Masukkan password admin / purchasing:");
-    if (!password) throw new Error("Autentikasi admin diperlukan.");
-    adminAuthorization = createAdminAuthorization(password);
-    opts.headers.Authorization = adminAuthorization;
-    response = await fetch(url, opts);
+    window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+    throw new Error("Sesi login berakhir. Mengalihkan ke login...");
   }
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "Permintaan gagal.");

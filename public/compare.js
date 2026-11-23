@@ -68,25 +68,11 @@ function createAdminAuthorization(password) {
 
 async function fetchWithAdminAuth(url, options) {
   const opts = Object.assign({ cache: "no-store" }, options || {});
-  if (!opts.cache) opts.cache = "no-store";
   opts.headers = Object.assign({}, opts.headers || {});
-  if (!adminAuthorization) {
-    try {
-      const cached = typeof sessionStorage !== "undefined" && sessionStorage.getItem("budget2027_admin_auth");
-      if (cached) adminAuthorization = cached;
-    } catch (_e) {}
-  }
-  if (adminAuthorization) opts.headers.Authorization = adminAuthorization;
   let response = await fetch(url, opts);
   if (response.status === 401) {
-    const password = window.prompt("Masukkan password admin untuk mengakses data Compare:");
-    if (!password) throw new Error("Autentikasi admin diperlukan.");
-    adminAuthorization = createAdminAuthorization(password);
-    try {
-      if (typeof sessionStorage !== "undefined") sessionStorage.setItem("budget2027_admin_auth", adminAuthorization);
-    } catch (_e) {}
-    opts.headers.Authorization = adminAuthorization;
-    response = await fetch(url, opts);
+    window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+    throw new Error("Sesi login berakhir. Mengalihkan ke login...");
   }
   const ct = response.headers && typeof response.headers.get === "function" ? (response.headers.get("content-type") || "") : "";
   if (ct.includes("application/json")) {
@@ -94,7 +80,6 @@ async function fetchWithAdminAuth(url, options) {
     if (!response.ok) throw new Error(data.error || "Permintaan gagal.");
     return data;
   }
-  if (!response.ok) throw new Error("Permintaan gagal (" + response.status + ").");
   return response;
 }
 
@@ -2340,7 +2325,7 @@ function exportComparePdf() {
 }
 
 // =========================================================
-// BACKUP & RESTORE MODAL [Password: HARIZALGANTENG]
+// BACKUP & RESTORE MODAL (Admin Role)
 // =========================================================
 let currentBackupRestoreTab = "backup";
 let parsedRestoreBackupPayload = null;
@@ -2411,16 +2396,11 @@ async function handleRestoreFilePreview(inputEl) {
 }
 
 async function eksekusiBackupRestore() {
-  const pw = (document.getElementById("inputBackupRestorePassword") && document.getElementById("inputBackupRestorePassword").value) || "";
   const err = document.getElementById("errBackupRestore");
-  if (pw !== "HARIZALGANTENG") {
-    if (err) err.textContent = "❌ Password otorisasi salah!";
-    return;
-  }
   if (err) err.textContent = "";
   try {
     if (currentBackupRestoreTab === "backup") {
-      const resp = await fetch("/api/backup-all", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pw }) });
+      const resp = await fetch("/api/backup-all", { method: "POST", headers: { "Content-Type": "application/json" } });
       const res = await resp.json();
       if (!resp.ok || !res.ok) throw new Error(res.error || "Gagal backup.");
       const url = URL.createObjectURL(new Blob([JSON.stringify(res.backup, null, 2)], { type: "application/json" }));

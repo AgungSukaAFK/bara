@@ -1,0 +1,97 @@
+/**
+ * auth.js - Helper Autentikasi Lourdes SSO & Manajemen Topbar Budget 2027
+ */
+(function () {
+  "use strict";
+
+  let currentUser = null;
+
+  async function checkAuth() {
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!res.ok) {
+        throw new Error("Sesi tidak valid");
+      }
+      const data = await res.json();
+      if (!data || !data.user) {
+        throw new Error("User kosong");
+      }
+      currentUser = data.user;
+      renderTopbarUser(currentUser);
+      return currentUser;
+    } catch (e) {
+      // Jika di halaman selain login.html dan sesi tidak ada, arahkan ke login
+      const currentPath = window.location.pathname;
+      if (!currentPath.endsWith("/login.html")) {
+        const nextTarget = currentPath + window.location.search;
+        window.location.href = "/login.html?next=" + encodeURIComponent(nextTarget);
+      }
+      return null;
+    }
+  }
+
+  async function logout() {
+    if (!confirm("Apakah Anda yakin ingin keluar dari Aplikasi Budget 2027?")) return;
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch (_) {}
+    window.location.href = "/login.html";
+  }
+
+  function renderTopbarUser(user) {
+    if (!user) return;
+    const topbar = document.querySelector(".topbar");
+    if (!topbar) return;
+
+    let userBox = document.getElementById("topbarUserBox");
+    if (!userBox) {
+      userBox = document.createElement("div");
+      userBox.id = "topbarUserBox";
+      userBox.className = "topbar-user-box";
+      topbar.appendChild(userBox);
+    }
+
+    const roleName = String(user.role || "viewer").toUpperCase();
+    const roleColors = {
+      ADMIN: { bg: "#dc2626", text: "#ffffff" },
+      EDITOR: { bg: "#059669", text: "#ffffff" },
+      VIEWER: { bg: "#475569", text: "#ffffff" }
+    };
+    const roleStyle = roleColors[roleName] || roleColors.VIEWER;
+
+    userBox.innerHTML = `
+      <div style="display:flex; align-items:center; gap:10px; margin-left:auto; font-size:.85rem;">
+        <span style="background:${roleStyle.bg}; color:${roleStyle.text}; font-size:.72rem; font-weight:800; padding:3px 8px; border-radius:6px; letter-spacing:.4px;">
+          ${roleName}
+        </span>
+        <span style="color:#ffffff; font-weight:600; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(user.email)}">
+          ${escapeHtml(user.full_name || user.email)}
+        </span>
+        <button id="btnTopLogout" onclick="BudgetAuth.logout()" style="background:rgba(255,255,255,.18); color:#fff; border:1px solid rgba(255,255,255,.3); padding:5px 12px; border-radius:8px; cursor:pointer; font-size:.78rem; font-weight:700; transition:all .2s;" onmouseover="this.style.background='rgba(239,68,68,.8)'" onmouseout="this.style.background='rgba(255,255,255,.18)'">
+          Keluar
+        </button>
+      </div>
+    `;
+  }
+
+  function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"']/g, function (m) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m];
+    });
+  }
+
+  window.BudgetAuth = {
+    getUser: function () { return currentUser; },
+    isAdmin: function () { return currentUser && currentUser.role === "admin"; },
+    isEditor: function () { return currentUser && (currentUser.role === "admin" || currentUser.role === "editor"); },
+    logout: logout,
+    checkAuth: checkAuth
+  };
+
+  // Jalankan pemeriksaan sesi saat halaman dimuat
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", checkAuth);
+  } else {
+    checkAuth();
+  }
+})();
