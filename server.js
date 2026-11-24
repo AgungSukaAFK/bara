@@ -1154,6 +1154,17 @@ function hasClosedKuesionerAdminAccess(req) {
   return !!(req && req.user && req.user.role === "admin");
 }
 
+// Otorisasi berbasis SSO Lourdes: admin & editor boleh mengubah pengisian yang sudah tersimpan.
+// (Pengganti Basic Auth / password admin lama yang sudah dihapus.)
+function isAdminAuthorized(req) {
+  return !!(req && req.user && (req.user.role === "admin" || req.user.role === "editor"));
+}
+
+// Basic Auth sudah dihapus; dipertahankan agar endpoint admin-unlock lama tidak melempar error.
+function extractBasicAuthPassword() {
+  return "";
+}
+
 function denyIfKuesionerClosed(req, res) {
   if (!settings.kuesioner_closed) return false;
   if (hasClosedKuesionerAdminAccess(req)) return false;
@@ -2677,7 +2688,7 @@ async function handleRequest(req, res) {
       admin_unlocked: unlocked,
       message: String(settings.kuesioner_closed_message || DEFAULT_KUESIONER_CLOSED_MESSAGE).trim() || DEFAULT_KUESIONER_CLOSED_MESSAGE,
       closed_at: closed ? String(settings.kuesioner_closed_at || "") : "",
-      admin_password_enabled: !!(settings.admin_password_enabled && settings.admin_password_hash)
+      admin_password_enabled: false
     }));
     return;
   }
@@ -2748,7 +2759,7 @@ async function handleRequest(req, res) {
   // --- API: status/config password admin ---
   if (url === "/api/security" && req.method === "GET") {
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ password_enabled: !!settings.admin_password_enabled && !!settings.admin_password_hash }));
+    res.end(JSON.stringify({ password_enabled: false }));
     return;
   }
 
@@ -3371,9 +3382,9 @@ async function handleRequest(req, res) {
     req.on("data", function (chunk) { body += chunk; });
     req.on("end", async function () {
       try {
-        if (!settings.admin_password_enabled || !settings.admin_password_hash) {
+        if (!req.user || req.user.role !== "admin") {
           res.writeHead(403, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: "Aktifkan password admin sebelum menerapkan harga global." }));
+          res.end(JSON.stringify({ error: "Akses ditolak. Harga global hanya dapat diterapkan oleh role Admin." }));
           return;
         }
         const request = JSON.parse(body);
@@ -3701,14 +3712,7 @@ async function handleRequest(req, res) {
     const submission = submissions.find(function (record) {
       return record.departemen === departemen && record.proyek === proyek;
     });
-    if (submission && !isAdminAuthorized(req)) {
-      res.writeHead(401, {
-        "Content-Type": "application/json",
-        "WWW-Authenticate": 'Basic realm="Budget 2027 Admin", charset="UTF-8"'
-      });
-      res.end(JSON.stringify({ error: "Autentikasi admin diperlukan untuk melihat pengisian tersimpan." }));
-      return;
-    }
+    // Akses sudah dijaga login SSO (API Guard); semua role boleh membaca.
     const safeSubmission = sanitizeSubmissionForClient(submission);
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ found: !!submission, submission: safeSubmission }));
@@ -9425,8 +9429,35 @@ async function handleRequest(req, res) {
   });
 }
 
+// Pengaman: satu error tak tertangani tidak boleh mematikan proses
+// (di Node 22 unhandledRejection = crash -> container restart -> 502/503 di Coolify).
+function safeHandleRequest(req, res) {
+  Promise.resolve()
+    .then(function () { return handleRequest(req, res); })
+    .catch(function (err) {
+      console.error("[request error]", req.method, req.url, err && err.stack || err);
+      try {
+        if (!res.headersSent) {
+          res.writeHead(500, { "Content-Type": "application/json" });
+        }
+        if (!res.writableEnded) res.end(JSON.stringify({ error: "Terjadi kesalahan server" }));
+      } catch (_e) { /* koneksi sudah putus */ }
+    });
+}
+
+process.on("unhandledRejection", function (reason) {
+  console.error("[unhandledRejection]", reason && reason.stack || reason);
+});
+process.on("uncaughtException", function (err) {
+  console.error("[uncaughtException]", err && err.stack || err);
+});
+
 if (require.main === module) {
-  http.createServer(handleRequest).listen(PORT, function () {
+  const server = http.createServer(safeHandleRequest);
+  // Samakan dengan idle timeout reverse proxy (Traefik) agar tidak terjadi 502 pada koneksi keep-alive basi
+  server.keepAliveTimeout = 65000;
+  server.headersTimeout = 66000;
+  server.listen(PORT, "0.0.0.0", function () {
     console.log("\n==========================================");
     console.log("  APLIKASI KUESIONER BUDGET 2027");
     console.log("==========================================");
@@ -9436,4 +9467,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = handleRequest;
+module.exports = safeHandleRequest;

@@ -47,7 +47,8 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
     const res = await fetch(restRoot + relPath, {
       method: opts.method || "GET",
       headers,
-      body: opts.body !== undefined ? opts.body : undefined
+      body: opts.body !== undefined ? opts.body : undefined,
+      signal: AbortSignal.timeout(20000)
     });
     const text = await res.text();
     if (!res.ok) {
@@ -70,7 +71,8 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
     const res = await fetch(restRoot + relPath, {
       method: opts.method || "GET",
       headers,
-      body: opts.body !== undefined ? opts.body : undefined
+      body: opts.body !== undefined ? opts.body : undefined,
+      signal: AbortSignal.timeout(20000)
     });
     const text = await res.text();
     if (!res.ok) {
@@ -155,7 +157,8 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
         authRes = await fetch(authUrl, {
           method: "POST",
           headers: authHeaders,
-          body: JSON.stringify({ email: em, password: pw })
+          body: JSON.stringify({ email: em, password: pw }),
+          signal: AbortSignal.timeout(20000)
         });
       } catch (e) {
         return { ok: false, error: "Gagal terhubung ke layanan auth Supabase: " + e.message };
