@@ -110,6 +110,7 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
         full_name: user.full_name || user.email,
         role: user.role || "viewer",
         company: user.company || "",
+        department_code: user.department_code || "",
         exp: Date.now() + (7 * 24 * 60 * 60 * 1000) // 7 hari sesi
       };
       const jsonStr = JSON.stringify(payload);
@@ -174,7 +175,7 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
       // 2. Ambil profil user dari public.profiles
       let profile = null;
       try {
-        const profiles = await supaFetchPublic("/profiles?id=eq." + encodeURIComponent(userId) + "&select=id,full_name,email,company,is_active");
+        const profiles = await supaFetchPublic("/profiles?id=eq." + encodeURIComponent(userId) + "&select=id,full_name,email,company,is_active,department:departments(code,name)");
         if (Array.isArray(profiles) && profiles.length > 0) profile = profiles[0];
       } catch (e) {
         console.warn("[AUTH] Gagal memuat profil user: " + e.message);
@@ -217,6 +218,7 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
           email: authData.user.email || em,
           full_name: (profile && profile.full_name) || authData.user.email || em,
           company: (profile && profile.company) || "",
+          department_code: (profile && profile.department && profile.department.code) || "",
           role: role
         }
       };

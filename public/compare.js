@@ -22,17 +22,24 @@ let lastCompareResult = null;
 let currentCompareTab = "pnl";
 let compareCharts = { monthly: null, cumulative: null, site: null, part: null, costDept: null };
 
+// Mode sensor angka: aktif hanya selama render PDF "versi hide angka".
+let compareMaskNumbers = false;
+const MASK_TXT = "••••";
+
 function fmtRp(n) {
+  if (compareMaskNumbers) return MASK_TXT;
   return Math.round(Number(n) || 0).toLocaleString("id-ID");
 }
 
 function fmtSignedRp(n) {
+  if (compareMaskNumbers) return "Rp " + MASK_TXT;
   const num = Math.round(Number(n) || 0);
   if (num < 0) return "-Rp " + Math.abs(num).toLocaleString("id-ID");
   return "Rp " + num.toLocaleString("id-ID");
 }
 
 function fmtCompactRp(v) {
+  if (compareMaskNumbers) return "Rp " + MASK_TXT;
   const n = Number(v) || 0;
   const abs = Math.abs(n);
   const sign = n < 0 ? "-" : "";
@@ -1101,7 +1108,7 @@ function drawCompareCharts() {
           }
         },
         scales: {
-          y: { ticks: { callback: v => fmtCompactRp(v), font: { size: 10 } } }
+          y: { ticks: { callback: v => (compareMaskNumbers ? "" : fmtCompactRp(v)), font: { size: 10 } } }
         }
       }
     });
@@ -1136,7 +1143,7 @@ function drawCompareCharts() {
           tooltip: { callbacks: { label: ctx => "Kumulatif: " + fmtSignedRp(ctx.raw) } }
         },
         scales: {
-          y: { ticks: { callback: v => fmtCompactRp(v), font: { size: 10 } } }
+          y: { ticks: { callback: v => (compareMaskNumbers ? "" : fmtCompactRp(v)), font: { size: 10 } } }
         }
       }
     });
@@ -1175,7 +1182,7 @@ function drawCompareCharts() {
           tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${fmtSignedRp(ctx.raw)}` } }
         },
         scales: {
-          y: { ticks: { callback: v => fmtCompactRp(v), font: { size: 10 } } },
+          y: { ticks: { callback: v => (compareMaskNumbers ? "" : fmtCompactRp(v)), font: { size: 10 } } },
           x: { ticks: { font: { size: 10 } } }
         }
       }
@@ -1241,7 +1248,7 @@ function drawCompareCharts() {
           tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: Rp ${fmtRp(ctx.raw)}` } }
         },
         scales: {
-          x: { stacked: true, ticks: { callback: v => fmtCompactRp(v), font: { size: 10 } } },
+          x: { stacked: true, ticks: { callback: v => (compareMaskNumbers ? "" : fmtCompactRp(v)), font: { size: 10 } } },
           y: { stacked: true, ticks: { font: { size: 11 } } }
         }
       }
@@ -1899,6 +1906,56 @@ function exportComparePdf() {
     showCompareToast("Data analisa Compare belum siap diekspor ke PDF.", "error");
     return;
   }
+  const user = (window.BudgetAuth && window.BudgetAuth.getUser()) || null;
+  if (!user) {
+    showCompareToast("Sesi belum siap, coba lagi sebentar.", "error");
+    return;
+  }
+  if (user.role === "admin") {
+    const m = document.getElementById("modalComparePdfMode");
+    if (m) { m.style.display = "block"; m.setAttribute("aria-hidden", "false"); return; }
+  }
+  // Non-admin: lengkap hanya untuk departemen PCS (Purchasing), selain itu hide angka.
+  const isPurchasing = String(user.department_code || "").toUpperCase() === "PCS";
+  runComparePdfExport(!isPurchasing);
+}
+
+function pilihModeComparePdf(hideNumbers) {
+  tutupModalComparePdfMode();
+  runComparePdfExport(!!hideNumbers);
+}
+
+function tutupModalComparePdfMode() {
+  const m = document.getElementById("modalComparePdfMode");
+  if (!m) return;
+  m.style.display = "none";
+  m.setAttribute("aria-hidden", "true");
+}
+
+function runComparePdfExport(hideNumbers) {
+  const prevAnim = (typeof Chart !== "undefined") ? Chart.defaults.animation : null;
+  try {
+    if (hideNumbers) {
+      compareMaskNumbers = true;
+      // Gambar ulang grafik tanpa label angka & tanpa animasi supaya canvas langsung final.
+      if (typeof Chart !== "undefined") Chart.defaults.animation = false;
+      drawCompareCharts();
+    }
+    buildAndDownloadComparePdf(hideNumbers);
+  } finally {
+    if (hideNumbers) {
+      compareMaskNumbers = false;
+      if (typeof Chart !== "undefined") Chart.defaults.animation = prevAnim;
+      drawCompareCharts();
+    }
+  }
+}
+
+function buildAndDownloadComparePdf(hideNumbers) {
+  if (!lastCompareResult) {
+    showCompareToast("Data analisa Compare belum siap diekspor ke PDF.", "error");
+    return;
+  }
   const pdf = window.BudgetPdfHelper;
   if (!pdf || typeof pdf.createA4LandscapePage !== "function") {
     showCompareToast("Modul Export PDF belum dimuat.", "error");
@@ -2319,7 +2376,7 @@ function exportComparePdf() {
   });
   pages.push(curPg);
 
-  const fileName = `Compare_Profit_Loss_2027_${new Date().toISOString().slice(0, 10)}.pdf`;
+  const fileName = `Compare_Profit_Loss_2027_${hideNumbers ? "HIDE_ANGKA_" : ""}${new Date().toISOString().slice(0, 10)}.pdf`;
   const pdfInfo = pdf.finalizeAndDownloadPdf(pages, fileName, `PT. Garuda Mart Indonesia • Forecast: ${forecastData.source_file || "-"} • HPP Sim: ${fmtCompactRp(filters.cogsRp)}`, ff);
   showCompareToast(`✅ Laporan PDF Compare (${pdfInfo.pageCount} halaman) berhasil diunduh!`, "success");
 }
@@ -2445,6 +2502,8 @@ window.resetForecastToDefault = resetForecastToDefault;
 window.exportCompareExcel = exportCompareExcel;
 window.exportCompareJpg = exportCompareJpg;
 window.exportComparePdf = exportComparePdf;
+window.pilihModeComparePdf = pilihModeComparePdf;
+window.tutupModalComparePdfMode = tutupModalComparePdfMode;
 window.switchCompareTab = switchCompareTab;
 window.renderCompareSiteTable = renderCompareSiteTable;
 window.renderCompareCustomerTable = renderCompareCustomerTable;

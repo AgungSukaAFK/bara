@@ -322,6 +322,23 @@
 
 </div>
 
+<!-- Modal pilih mode Export PDF Compare (Admin) -->
+<div id="modalComparePdfMode" class="modal" aria-hidden="true" style="z-index:1250;">
+  <div class="modal-content" style="max-width:480px;width:95vw;height:auto;margin:12vh auto;" role="dialog" aria-modal="true" aria-labelledby="judulComparePdfMode">
+    <div class="modal-header">
+      <h3 id="judulComparePdfMode">📕 Export PDF Compare</h3>
+      <button class="close" type="button" aria-label="Tutup" onclick="tutupModalComparePdfMode()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:18px 20px;">
+      <div class="keterangan">Pilih versi PDF yang ingin diunduh:</div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px;">
+        <button class="btn btn-primary" type="button" onclick="pilihModeComparePdf(false)">📊 Versi Lengkap (dengan angka)</button>
+        <button class="btn btn-outline" type="button" onclick="pilihModeComparePdf(true)">🙈 Versi Hide Data Angka</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Modal Backup All Data (.json) & Restore Data (.json) (Admin Role) -->
 <div id="modalBackupRestore" class="modal" aria-hidden="true" style="z-index:1250;">
   <div class="modal-content" style="max-width:560px;width:95vw;height:auto;margin:8vh auto;" role="dialog" aria-modal="true" aria-labelledby="judulBackupRestore">
