@@ -5931,7 +5931,7 @@ function exportDaftarPengisianJpg(){
   ctx.textAlign = "left";
   ctx.fillStyle = "#64748b";
   ctx.font = `500 11.5px ${fontFamily}`;
-  ctx.fillText("Dokumen ringkasan dashboard & daftar pengisian ini dibuat otomatis dari Dashboard Admin Budget 2027 (PT. Garuda Mart Indonesia).", padX, curY + 24);
+  ctx.fillText("Dokumen ringkasan dashboard & daftar pengisian ini dibuat otomatis dari Dashboard Admin Budget 2027 (" + (window.BudgetCompanyName || "") + ").", padX, curY + 24);
 
   const datePart = new Date().toISOString().slice(0, 10);
   const suffixParts = [dept, proyek].filter(Boolean).map(s => s.replace(/[^a-zA-Z0-9_-]+/g, "_"));
@@ -6407,7 +6407,7 @@ function exportDashboardPdf(opts){
 
   pages.push(curPg);
   const fileName = `Ringkasan_Dashboard_Budget_2027${hideRowDetails ? "_Hide" : ""}_${new Date().toISOString().slice(0, 10)}.pdf`;
-  const pdfInfo = pdf.finalizeAndDownloadPdf(pages, fileName, `PT. Garuda Mart Indonesia • Dashboard Konsolidasi Budget 2027${hideRowDetails ? " (Mode Hide Rincian)" : ""}`, ff);
+  const pdfInfo = pdf.finalizeAndDownloadPdf(pages, fileName, `${window.BudgetCompanyName || ""} • Dashboard Konsolidasi Budget 2027${hideRowDetails ? " (Mode Hide Rincian)" : ""}`, ff);
   showAdminToast(`✅ PDF Ringkasan Dashboard (${hideRowDetails ? "Mode Hide Rincian, " : ""}${pdfInfo.pageCount} halaman) berhasil diunduh!`, "success");
 }
 

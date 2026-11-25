@@ -2151,7 +2151,7 @@ function buildAndDownloadComparePdf(hideNumbers) {
   c1.textAlign = "center";
   c1.fillStyle = "#ffffff";
   c1.font = `800 12px ${ff}`;
-  c1.fillText("PT. GARUDA MART INDONESIA", W1 - padX - 118, 61);
+  c1.fillText(String(window.BudgetCompanyName || "").toUpperCase(), W1 - padX - 118, 61);
 
   // 4 KPI Cards
   const avgRev = Math.round(totals.revenue / 12);
@@ -2526,7 +2526,7 @@ function buildAndDownloadComparePdf(hideNumbers) {
   pages.push(curPg);
 
   const fileName = `Compare_Profit_Loss_2027_${hideNumbers ? "HIDE_ANGKA_" : ""}${new Date().toISOString().slice(0, 10)}.pdf`;
-  const pdfInfo = pdf.finalizeAndDownloadPdf(pages, fileName, `PT. Garuda Mart Indonesia • Forecast: ${forecastData.source_file || "-"} • HPP Sim: ${fmtCompactRp(filters.cogsRp)}`, ff);
+  const pdfInfo = pdf.finalizeAndDownloadPdf(pages, fileName, `${window.BudgetCompanyName || ""} • Forecast: ${forecastData.source_file || "-"} • HPP Sim: ${fmtCompactRp(filters.cogsRp)}`, ff);
   showCompareToast(`✅ Laporan PDF Compare (${pdfInfo.pageCount} halaman) berhasil diunduh!`, "success");
 }
 

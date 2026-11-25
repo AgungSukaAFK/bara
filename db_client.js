@@ -11,6 +11,14 @@ const AUDIT_TABLES = {
   no_sumber: "budget_no_sumber_audit"
 };
 
+// Hanya dua company yang didukung. Akun LOURDES / tanpa company tidak boleh masuk.
+const SUPPORTED_COMPANIES = ["GMI", "GIS"];
+
+function normalizeCompany(code) {
+  const c = String(code || "").trim().toUpperCase();
+  return SUPPORTED_COMPANIES.includes(c) ? c : "";
+}
+
 function createDatabaseClient() {
   const supabaseUrl = String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
   // Lourdes memakai key format baru (sb_secret_…); nama lama tetap diterima.
@@ -101,9 +109,29 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
     return rows;
   }
 
+  // Company aktif untuk query data. Diset server per request (di dalam lock) lewat setCompany().
+  // Fail-closed: tanpa company valid, semua query data melempar error (tidak ada fallback).
+  let activeCompany = "";
+  function co() {
+    if (!activeCompany) throw new Error("Company aktif belum diset (hanya GMI / GIS yang didukung).");
+    return activeCompany;
+  }
+  function coFilter() { return "company_code=eq." + encodeURIComponent(co()); }
+  function scopeConflict(cols) {
+    return "company_code," + String(cols || "id");
+  }
+
   return {
     mode: "supabase_rest",
     isRemote: true,
+    SUPPORTED_COMPANIES,
+
+    setCompany(code) {
+      const c = normalizeCompany(code);
+      if (!c) throw new Error("Company tidak didukung: " + String(code || "(kosong)"));
+      activeCompany = c;
+    },
+    getCompany() { return activeCompany; },
 
     createSessionToken(user) {
       const payload = {
@@ -131,6 +159,8 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
       try {
         const payload = JSON.parse(Buffer.from(str, "base64url").toString("utf8"));
         if (payload.exp && payload.exp < Date.now()) return null;
+        payload.company = normalizeCompany(payload.company);
+        if (!payload.company) return null; // sesi lama / akun Lourdes: wajib login ulang
         return payload;
       } catch (e) {
         return null;
@@ -188,6 +218,19 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
         return { ok: false, error: "Akun Anda berstatus nonaktif. Silakan hubungi administrator." };
       }
 
+      // Sistem ini multicompany TERPISAH: hanya akun GMI atau GIS. Akun LOURDES (lintas company)
+      // atau tanpa company diblokir; user harus membuat akun baru dengan company GMI atau GIS.
+      const userCompany = normalizeCompany(profile && profile.company);
+      if (!userCompany) {
+        return {
+          ok: false,
+          error: "Akun Anda tidak didukung di Aplikasi Budget (company: " +
+            ((profile && profile.company) || "tidak diisi") +
+            "). Sistem ini hanya untuk akun dengan company GMI atau GIS; akun multicompany/Lourdes tidak didukung. " +
+            "Silakan buat akun baru dengan company GMI atau GIS."
+        };
+      }
+
       // 3. Ambil role user dari public.app_access untuk app_id = 'budget' atau 'platform'
       let role = null;
       try {
@@ -220,7 +263,7 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
           id: userId,
           email: authData.user.email || em,
           full_name: (profile && profile.full_name) || authData.user.email || em,
-          company: (profile && profile.company) || "",
+          company: userCompany,
           department_code: (profile && profile.department && profile.department.code) || "",
           role: role
         }
@@ -228,7 +271,7 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
     },
 
     async ensureSettingsSeeded(defaultSettings) {
-      const existing = await supaFetch("/budget_app_settings?select=payload&id=eq.1", { method: "GET" });
+      const existing = await supaFetch("/budget_app_settings?select=payload&" + coFilter(), { method: "GET" });
       if (Array.isArray(existing) && existing[0] && existing[0].payload) {
         return existing[0].payload;
       }
@@ -237,28 +280,30 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
     },
 
     async loadSettings() {
-      const rows = await supaFetch("/budget_app_settings?select=payload&id=eq.1", { method: "GET" });
+      const rows = await supaFetch("/budget_app_settings?select=payload&" + coFilter(), { method: "GET" });
       return Array.isArray(rows) && rows[0] ? rows[0].payload : null;
     },
 
     async saveSettings(settingsPayload) {
-      await supaFetch("/budget_app_settings?on_conflict=id", {
+      await supaFetch("/budget_app_settings?on_conflict=company_code", {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify([{ id: 1, payload: settingsPayload }])
+        body: JSON.stringify([{ company_code: co(), payload: settingsPayload }])
       });
     },
 
     async loadSubmissions() {
-      const rows = await selectAllPaged("/budget_submissions?select=payload&order=id.asc", 1000);
+      const rows = await selectAllPaged("/budget_submissions?select=payload&" + coFilter() + "&order=id.asc", 1000);
       return rows.map(r => r.payload);
     },
 
     async upsertSubmissions(records, conflictCols) {
       const list = Array.isArray(records) ? records.filter(Boolean) : [records].filter(Boolean);
       if (list.length === 0) return;
-      const conflict = conflictCols || "departemen,proyek";
+      const company = co();
+      const conflict = scopeConflict(conflictCols || "departemen,proyek");
       const bodyRows = list.map(r => ({
+        company_code: company,
         id: r.id,
         departemen: r.departemen,
         proyek: r.proyek,
@@ -272,14 +317,14 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
     },
 
     async deleteSubmissionById(id) {
-      await supaFetch("/budget_submissions?id=eq." + encodeURIComponent(String(id || "")), {
+      await supaFetch("/budget_submissions?" + coFilter() + "&id=eq." + encodeURIComponent(String(id || "")), {
         method: "DELETE",
         headers: { Prefer: "return=minimal" }
       });
     },
 
     async deleteAllSubmissions() {
-      await supaFetch("/budget_submissions?id=neq.__none__", {
+      await supaFetch("/budget_submissions?" + coFilter(), {
         method: "DELETE",
         headers: { Prefer: "return=minimal" }
       });
@@ -287,7 +332,7 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
 
     async loadAuditTable(tableName, limit) {
       const rows = await supaFetch(
-        "/" + tableName + "?select=id,created_at,undone_at,payload&order=created_at.desc&limit=" + (Number(limit) || 50),
+        "/" + tableName + "?select=id,created_at,undone_at,payload&" + coFilter() + "&order=created_at.desc&limit=" + (Number(limit) || 50),
         { method: "GET" }
       );
       return Array.isArray(rows)
@@ -296,10 +341,11 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
     },
 
     async insertAudit(tableName, audit) {
-      await supaFetch("/" + tableName + "?on_conflict=id", {
+      await supaFetch("/" + tableName + "?on_conflict=company_code,id", {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify([{
+          company_code: co(),
           id: audit.id,
           created_at: audit.created_at || new Date().toISOString(),
           undone_at: audit.undone_at || null,
@@ -309,7 +355,7 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
     },
 
     async updateAuditPayload(tableName, audit) {
-      await supaFetch("/" + tableName + "?id=eq." + encodeURIComponent(audit.id), {
+      await supaFetch("/" + tableName + "?" + coFilter() + "&id=eq." + encodeURIComponent(audit.id), {
         method: "PATCH",
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({ payload: audit })
@@ -317,7 +363,7 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
     },
 
     async markAuditUndone(tableName, auditId, undoneAt) {
-      await supaFetch("/" + tableName + "?id=eq." + encodeURIComponent(auditId), {
+      await supaFetch("/" + tableName + "?" + coFilter() + "&id=eq." + encodeURIComponent(auditId), {
         method: "PATCH",
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({ undone_at: undoneAt })
@@ -325,19 +371,21 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
     },
 
     async replaceAuditTable(tableName, entries) {
-      await supaFetch("/" + tableName + "?id=neq.__none__", {
+      const company = co();
+      await supaFetch("/" + tableName + "?" + coFilter(), {
         method: "DELETE",
         headers: { Prefer: "return=minimal" }
       });
       const list = Array.isArray(entries) ? entries.filter(e => e && e.id) : [];
       if (list.length === 0) return;
       const bodyRows = list.map(e => ({
+        company_code: company,
         id: e.id,
         created_at: e.created_at || e.applied_at || new Date().toISOString(),
         undone_at: e.undone_at || null,
         payload: e
       }));
-      await supaFetch("/" + tableName + "?on_conflict=id", {
+      await supaFetch("/" + tableName + "?on_conflict=company_code,id", {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify(bodyRows)
@@ -345,20 +393,20 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
     },
 
     async loadForecast() {
-      const rows = await supaFetch("/budget_forecast_2027?select=payload&id=eq.1", { method: "GET" });
+      const rows = await supaFetch("/budget_forecast_2027?select=payload&" + coFilter(), { method: "GET" });
       return Array.isArray(rows) && rows[0] ? rows[0].payload : null;
     },
 
     async saveForecast(forecastPayload) {
-      await supaFetch("/budget_forecast_2027?on_conflict=id", {
+      await supaFetch("/budget_forecast_2027?on_conflict=company_code", {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify([{ id: 1, payload: forecastPayload }])
+        body: JSON.stringify([{ company_code: co(), payload: forecastPayload }])
       });
     },
 
     async clearForecast() {
-      await supaFetch("/budget_forecast_2027?id=eq.1", {
+      await supaFetch("/budget_forecast_2027?" + coFilter(), {
         method: "DELETE",
         headers: { Prefer: "return=minimal" }
       });
@@ -368,5 +416,7 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
 
 module.exports = {
   AUDIT_TABLES,
+  SUPPORTED_COMPANIES,
+  normalizeCompany,
   createDatabaseClient
 };

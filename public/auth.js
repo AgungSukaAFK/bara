@@ -17,6 +17,7 @@
         throw new Error("User kosong");
       }
       currentUser = data.user;
+      applyCompanyBranding(currentUser);
       renderTopbarUser(currentUser);
       return currentUser;
     } catch (e) {
@@ -74,6 +75,18 @@
     `;
   }
 
+  // Nama company dinamis (GMI / GIS) dari sesi: tidak ada nama perusahaan hardcode di halaman.
+  function applyCompanyBranding(user) {
+    const name = String((user && user.company_name) || "").trim();
+    window.BudgetCompanyName = name;
+    window.BudgetCompanyCode = String((user && user.company) || "").trim();
+    if (!name) return;
+    document.querySelectorAll("[data-company-name]").forEach(function (el) { el.textContent = name; });
+    document.querySelectorAll("[data-company-code]").forEach(function (el) { el.textContent = window.BudgetCompanyCode; });
+    if (document.title.indexOf("{company}") >= 0) document.title = document.title.replace("{company}", name);
+    else if (!document.title.includes(name)) document.title = document.title + " - " + name;
+  }
+
   function escapeHtml(str) {
     return String(str || "").replace(/[&<>"']/g, function (m) {
       return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m];
@@ -82,6 +95,7 @@
 
   window.BudgetAuth = {
     getUser: function () { return currentUser; },
+    getCompanyName: function () { return window.BudgetCompanyName || ""; },
     isAdmin: function () { return currentUser && currentUser.role === "admin"; },
     isEditor: function () { return currentUser && (currentUser.role === "admin" || currentUser.role === "editor"); },
     logout: logout,

@@ -2716,7 +2716,7 @@
     const depYears = Number(masterSettings && masterSettings.depreciation_years) || 5;
 
     const wb = new ExcelJS.Workbook();
-    wb.creator = "Budget 2027 Local Converter - PT. Garuda Mart Indonesia";
+    wb.creator = "Budget 2027 Local Converter - " + (window.BudgetCompanyName || "");
     wb.created = new Date();
 
     // 1. Sheet Utama: Input Budget 2027 (persis 15 kolom sesuai buildKuesionerWorkbook di server.js)

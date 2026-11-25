@@ -922,6 +922,153 @@ const dbCacheTimestamps = { settings: 0, submissions: 0, audits: 0, forecast: 0 
 const dbInFlight = { settings: null, submissions: null, audits: null, forecast: null };
 let settingsSeededRemote = false;
 
+// ---------- Multicompany (GMI & GIS), data TERPISAH ----------
+// State di bawah ini (settings, submissions, audit, forecast, master akun/GL, riwayat) adalah variabel
+// global modul. Agar tiap company punya data sendiri tanpa menulis ulang ratusan referensi, state
+// ditukar (swap) per request ke company milik user, dan request /api/* diproses SATU PER SATU
+// (lock) sampai response selesai. Tanpa lock, request GMI dan GIS yang bersamaan akan saling
+// menimpa state. Company selalu diambil dari sesi user (profiles.company), tidak pernah dari input klien.
+const COMPANIES = {
+  GMI: { code: "GMI", name: "PT. Garuda Mart Indonesia", short: "GMI" },
+  GIS: { code: "GIS", name: "PT. Global Inti Sejati", short: "GIS" }
+};
+const COMPANY_LOCK_MAX_MS = 180000; // pengaman bila handler tidak pernah menutup response
+
+function getCompanyInfo(code) {
+  return COMPANIES[code || activeCompanyCode] || COMPANIES.GMI;
+}
+
+// State awal yang dimuat dari file saat boot (data_akun.json, riwayat, forecast, settings.json) = milik GMI.
+let activeCompanyCode = "GMI";
+const companyStateStash = {};
+
+function createEmptyCompanyState() {
+  return {
+    settings: {
+      departemen: [],
+      proyek: [],
+      dept_proyek_map: {},
+      dept_akun_map: {},
+      active_combinations: [],
+      forecast_site_map: {},
+      dept_alias_map: {},
+      admin_password_enabled: false,
+      asset_threshold: DEFAULT_ASSET_THRESHOLD,
+      depreciation_years: DEFAULT_DEPRECIATION_YEARS,
+      compare_cogs_rp: 0,
+      compare_cogs_updated_at: ""
+    },
+    DEPT_LIST: [],
+    PROYEK_LIST: [],
+    AKUN: [],
+    GL_MASTER: {
+      source: "",
+      tipe_akun_list: ["Harga Pokok Penjualan", "Beban", "Beban lain-lain", "Pendapatan lain"],
+      tipe_pihak_list: ["Pemasok", "Pelanggan", "Internal / Karyawan", "Lainnya"],
+      accounts: [],
+      pihak_list: []
+    },
+    TRANSACTIONS_2026: [],
+    defaultForecastSeed: null,
+    forecastOverride: null,
+    submissions: [],
+    globalPriceAudit: [],
+    splitAudit: [],
+    moveAudit: [],
+    glSyncAudit: [],
+    purchasingAudit: [],
+    noSumberAudit: [],
+    dbCacheTimestamps: { settings: 0, submissions: 0, audits: 0, forecast: 0 },
+    settingsSeededRemote: false
+  };
+}
+
+function captureCompanyState() {
+  return {
+    settings: settings,
+    DEPT_LIST: DEPT_LIST,
+    PROYEK_LIST: PROYEK_LIST,
+    AKUN: AKUN,
+    GL_MASTER: GL_MASTER,
+    TRANSACTIONS_2026: TRANSACTIONS_2026,
+    defaultForecastSeed: defaultForecastSeed,
+    forecastOverride: forecastOverride,
+    submissions: submissions,
+    globalPriceAudit: globalPriceAudit,
+    splitAudit: splitAudit,
+    moveAudit: moveAudit,
+    glSyncAudit: glSyncAudit,
+    purchasingAudit: purchasingAudit,
+    noSumberAudit: noSumberAudit,
+    dbCacheTimestamps: Object.assign({}, dbCacheTimestamps),
+    settingsSeededRemote: settingsSeededRemote
+  };
+}
+
+function restoreCompanyState(st) {
+  settings = st.settings;
+  DEPT_LIST = st.DEPT_LIST;
+  PROYEK_LIST = st.PROYEK_LIST;
+  AKUN = st.AKUN;
+  GL_MASTER = st.GL_MASTER;
+  TRANSACTIONS_2026 = st.TRANSACTIONS_2026;
+  defaultForecastSeed = st.defaultForecastSeed;
+  forecastOverride = st.forecastOverride;
+  submissions = st.submissions;
+  globalPriceAudit = st.globalPriceAudit;
+  splitAudit = st.splitAudit;
+  moveAudit = st.moveAudit;
+  glSyncAudit = st.glSyncAudit;
+  purchasingAudit = st.purchasingAudit;
+  noSumberAudit = st.noSumberAudit;
+  Object.assign(dbCacheTimestamps, st.dbCacheTimestamps);
+  settingsSeededRemote = st.settingsSeededRemote;
+  dbInFlight.settings = dbInFlight.submissions = dbInFlight.audits = dbInFlight.forecast = null;
+}
+
+// Hanya dipanggil di dalam lock (runWithCompany).
+function activateCompany(code) {
+  if (!COMPANIES[code]) throw new Error("Company tidak didukung: " + String(code || "(kosong)"));
+  if (activeCompanyCode === code && db.getCompany && db.getCompany() === code) return;
+  if (activeCompanyCode !== code) {
+    companyStateStash[activeCompanyCode] = captureCompanyState();
+    restoreCompanyState(companyStateStash[code] || createEmptyCompanyState());
+    activeCompanyCode = code;
+  }
+  db.setCompany(code);
+}
+
+let companyLockTail = Promise.resolve();
+function runWithCompany(code, res, fn) {
+  const prev = companyLockTail;
+  let release;
+  companyLockTail = new Promise(function (resolve) { release = resolve; });
+  return prev.then(async function () {
+    let released = false;
+    let timer = null;
+    const done = function () {
+      if (released) return;
+      released = true;
+      if (timer) clearTimeout(timer);
+      release();
+    };
+    timer = setTimeout(done, COMPANY_LOCK_MAX_MS);
+    // Lock dilepas saat handler menutup response (res.end), termasuk handler yang membaca body
+    // lewat callback req.on("end") dan klien yang sudah memutus koneksi.
+    const origEnd = res.end;
+    res.end = function () {
+      try { return origEnd.apply(this, arguments); } finally { done(); }
+    };
+    try {
+      activateCompany(code);
+      await fn();
+    } catch (e) {
+      done();
+      throw e;
+    }
+  });
+}
+
 function getRequiredDbScopes(url, method) {
   if (!url.startsWith("/api/") || url === "/api/transactions-2026") {
     return null;
@@ -2132,7 +2279,7 @@ function computeAssetAndDepreciationSummary(subsList) {
 }
 
 // ---------- Server HTTP ----------
-async function handleRequest(req, res) {
+async function handleRequestInner(req, res) {
   // Header keamanan standar Lourdes (standar-app.md §5)
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -2183,7 +2330,7 @@ async function handleRequest(req, res) {
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({
           ok: true,
-          user: authResult.user,
+          user: Object.assign({}, authResult.user, { company_name: getCompanyInfo(authResult.user.company).name }),
           token: sessionToken
         }));
       } catch (e) {
@@ -2202,7 +2349,7 @@ async function handleRequest(req, res) {
       return;
     }
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ user: req.user }));
+    res.end(JSON.stringify({ user: Object.assign({}, req.user, { company_name: getCompanyInfo(req.user.company).name }) }));
     return;
   }
 
@@ -3108,8 +3255,10 @@ async function handleRequest(req, res) {
         const dateStr = nowIso.slice(0, 10);
         const backupObj = {
           backup_format: "budget_2027_full_backup_v1",
+          company: activeCompanyCode,
           created_at: nowIso,
-          app: "Aplikasi Budget 2027 - PT. Garuda Mart Indonesia",
+          app: "Aplikasi Budget 2027 - " + getCompanyInfo().name,
+          company: activeCompanyCode,
           summary: {
             submissions_count: (submissions || []).length,
             departemen_count: (settings.departemen || []).length,
@@ -3161,6 +3310,14 @@ async function handleRequest(req, res) {
         if (!rawBackup || typeof rawBackup !== "object") {
           res.writeHead(400, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ error: "Data backup JSON tidak ditemukan atau tidak valid." }));
+          return;
+        }
+
+        // Backup lama (sebelum multicompany) tidak punya field company: seluruhnya milik GMI.
+        const backupCompany = String(rawBackup.company || (rawBackup.data && rawBackup.data.company) || "GMI").trim().toUpperCase();
+        if (backupCompany !== activeCompanyCode) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Backup ini milik company " + backupCompany + ", tidak bisa direstore ke company " + activeCompanyCode + "." }));
           return;
         }
 
@@ -7048,7 +7205,7 @@ async function handleRequest(req, res) {
       };
 
       const workbook = new ExcelJS.Workbook();
-      workbook.creator = "PT. Garuda Mart Indonesia";
+      workbook.creator = getCompanyInfo().name;
       workbook.title = "Ringkasan Kebutuhan Budget 2027";
       workbook.description = "Export dari Aplikasi Kuesioner Budget 2027";
 
@@ -7280,7 +7437,7 @@ async function handleRequest(req, res) {
 
       wsDetail.mergeCells("A1:S1");
       const dTitleRow = wsDetail.getRow(1);
-      dTitleRow.getCell(1).value = "RINCIAN DETAIL BUDGET 2027 PER NAMA AKUN, GL, ASSET & DEPRESIASI — PT. GARUDA MART INDONESIA";
+      dTitleRow.getCell(1).value = "RINCIAN DETAIL BUDGET 2027 PER NAMA AKUN, GL, ASSET & DEPRESIASI — " + getCompanyInfo().name.toUpperCase();
       dTitleRow.height = 28;
       styleRowCells(dTitleRow, 19, {
         fill: navyDarkFill,
@@ -8122,7 +8279,7 @@ async function handleRequest(req, res) {
       : PROYEK_LIST.slice();
 
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = "PT. Garuda Mart Indonesia";
+    workbook.creator = getCompanyInfo().name;
     workbook.title = o.title || (isMultiProyek ? "Template Multi-Proyek Kuesioner Budget 2027" : "Template Kuesioner Budget 2027");
 
     const headerFont = { name: "Calibri", bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
@@ -9178,7 +9335,7 @@ async function handleRequest(req, res) {
     const byLow = new Map(list.map(function (p) { return [String(p || "").trim().toLowerCase(), p]; }));
     const low = clean.toLowerCase();
     if (byLow.has(low)) return byLow.get(low);
-    const defKeys = Object.keys(DEFAULT_FORECAST_SITE_MAP);
+    const defKeys = activeCompanyCode === "GMI" ? Object.keys(DEFAULT_FORECAST_SITE_MAP) : []; // peta bawaan = proyek GMI
     for (let i = 0; i < defKeys.length; i++) {
       if (defKeys[i].toLowerCase() === low) {
         const tgt = DEFAULT_FORECAST_SITE_MAP[defKeys[i]];
@@ -9695,7 +9852,7 @@ async function handleRequest(req, res) {
     try {
       const active = getActiveForecast();
       const wb = new ExcelJS.Workbook();
-      wb.creator = "PT. Garuda Mart Indonesia";
+      wb.creator = getCompanyInfo().name;
       wb.title = "Template Budget Forecast Pendapatan 2027";
       const headerFont = { name: "Calibri", bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
       const headerFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
@@ -9708,7 +9865,7 @@ async function handleRequest(req, res) {
 
       // Sheet 1: SUMMARY (2) — per Part II x Site x Kategori
       const ws2 = wb.addWorksheet("SUMMARY (2)", { views: [{ state: "frozen", ySplit: 3 }] });
-      ws2.getRow(1).getCell(1).value = "BUDGET FORECAST PENDAPATAN 2027 PER PART & SITE (PT. GARUDA MART INDONESIA)";
+      ws2.getRow(1).getCell(1).value = "BUDGET FORECAST PENDAPATAN 2027 PER PART & SITE (" + getCompanyInfo().name.toUpperCase() + ")";
       ws2.getRow(1).getCell(1).font = { name: "Calibri", bold: true, size: 12, color: { argb: "FF1E3A8A" } };
       const hdr2 = ["Part II", "Site", "Kategori", "Sum of Sales Jan", "Sum of Sales Feb", "Sum of Sales Mar", "Sum of Sales Apr", "Sum of Sales Mei", "Sum of Sales Jun", "Sum of Sales Jul", "Sum of Sales Ags", "Sum of Sales Sept", "Sum of Sales Okt", "Sum of Sales Nov", "Sum of Sales Des", "Sum of Total Rp Jan-Des"];
       const rH2 = ws2.getRow(3);
@@ -9798,7 +9955,7 @@ async function handleRequest(req, res) {
         const meta = payload.meta && typeof payload.meta === "object" ? payload.meta : {};
 
         const wb = new ExcelJS.Workbook();
-        wb.creator = "PT. Garuda Mart Indonesia";
+        wb.creator = getCompanyInfo().name;
         wb.title = "Laporan Compare Budget Biaya vs Forecast Pendapatan 2027";
         const hFont = { name: "Calibri", bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
         const hFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
@@ -9813,7 +9970,7 @@ async function handleRequest(req, res) {
         // Sheet 1: Compare P&L Bulanan
         const wsPnl = wb.addWorksheet("Compare P&L Bulanan", { views: [{ state: "frozen", ySplit: 4 }] });
         wsPnl.mergeCells("A1:J1");
-        wsPnl.getRow(1).getCell(1).value = "COMPARE BUDGET BIAYA KUESIONER VS FORECAST PENDAPATAN 2027 — PT. GARUDA MART INDONESIA";
+        wsPnl.getRow(1).getCell(1).value = "COMPARE BUDGET BIAYA KUESIONER VS FORECAST PENDAPATAN 2027 — " + getCompanyInfo().name.toUpperCase();
         wsPnl.getRow(1).getCell(1).font = { name: "Calibri", bold: true, color: { argb: "FFFFFFFF" }, size: 13 };
         wsPnl.getRow(1).getCell(1).fill = hFill;
         wsPnl.getRow(1).height = 28;
@@ -9982,6 +10139,15 @@ async function handleRequest(req, res) {
     res.writeHead(200, { "Content-Type": mime[ext] || "application/octet-stream" });
     res.end(content);
   });
+}
+
+// Pintu masuk: request data (/api/* selain health & auth) berjalan di dalam lock company user.
+async function handleRequest(req, res) {
+  const rawUrl = String(req.url || "").split("?")[0];
+  const needsCompanyState = rawUrl.startsWith("/api/") && rawUrl !== "/api/health" && !rawUrl.startsWith("/api/auth/");
+  const user = needsCompanyState ? getSessionUser(req) : null;
+  if (!user) return handleRequestInner(req, res); // tanpa sesi: inner membalas 401 / statis / login
+  return runWithCompany(user.company, res, function () { return handleRequestInner(req, res); });
 }
 
 // Pengaman: satu error tak tertangani tidak boleh mematikan proses

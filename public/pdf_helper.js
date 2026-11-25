@@ -247,7 +247,7 @@
     ctx.textAlign = "left";
     ctx.fillStyle = "#64748b";
     ctx.font = `500 11px ${ff}`;
-    ctx.fillText(leftNote || "PT. Garuda Mart Indonesia • Sistem Budget & Analisa Profit 2027", padX, H - 20);
+    ctx.fillText(leftNote || ((window.BudgetCompanyName || "") + " • Sistem Budget & Analisa Profit 2027"), padX, H - 20);
 
     ctx.textAlign = "right";
     ctx.fillStyle = "#334155";
