@@ -167,6 +167,24 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
       }
     },
 
+    // Alasan sebuah token sesi ditolak (untuk diberitahukan ke user, bukan diam-diam logout).
+    // null = token valid.
+    diagnoseSessionToken(token) {
+      if (!token || typeof token !== "string" || !token.includes(".")) return null;
+      const parts = token.split(".");
+      if (parts.length !== 2) return "invalid";
+      const expectedSig = crypto.createHmac("sha256", serviceKey).update(parts[0]).digest("base64url");
+      if (parts[1] !== expectedSig) return "invalid";
+      try {
+        const payload = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
+        if (payload.exp && payload.exp < Date.now()) return "expired";
+        if (!normalizeCompany(payload.company)) return "company_unsupported";
+        return null;
+      } catch (e) {
+        return "invalid";
+      }
+    },
+
     async authenticateUser(email, password) {
       const em = String(email || "").trim().toLowerCase();
       const pw = String(password || "");
@@ -207,11 +225,19 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
 
       // 2. Ambil profil user dari public.profiles
       let profile = null;
+      let profileError = "";
       try {
         const profiles = await supaFetchPublic("/profiles?id=eq." + encodeURIComponent(userId) + "&select=id,full_name,email,company,is_active,department:departments(code,name)");
         if (Array.isArray(profiles) && profiles.length > 0) profile = profiles[0];
       } catch (e) {
+        profileError = e.message;
         console.warn("[AUTH] Gagal memuat profil user: " + e.message);
+      }
+      if (profileError) {
+        return { ok: false, error: "Login ditolak: gagal memuat profil/company akun dari server Lourdes (" + profileError + "). Coba lagi beberapa saat; bila terus berulang, hubungi Platform Admin." };
+      }
+      if (!profile) {
+        return { ok: false, error: "Login ditolak: profil akun tidak ditemukan di Lourdes. Hubungi Platform Admin untuk melengkapi profil dan company (GMI/GIS) akun Anda." };
       }
 
       if (profile && profile.is_active === false) {
@@ -233,6 +259,7 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
 
       // 3. Ambil role user dari public.app_access untuk app_id = 'budget' atau 'platform'
       let role = null;
+      let accessError = "";
       try {
         const accessRows = await supaFetchPublic("/app_access?user_id=eq." + encodeURIComponent(userId) + "&app_id=in.(budget,platform)&select=app_id,role");
         if (Array.isArray(accessRows)) {
@@ -247,7 +274,11 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
           }
         }
       } catch (e) {
+        accessError = e.message;
         console.warn("[AUTH] Gagal memuat app_access: " + e.message);
+      }
+      if (accessError) {
+        return { ok: false, error: "Login ditolak: gagal memeriksa hak akses Aplikasi Budget (" + accessError + "). Coba lagi beberapa saat; bila terus berulang, hubungi Platform Admin." };
       }
 
       if (!role) {

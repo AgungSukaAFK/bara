@@ -1346,6 +1346,35 @@ function getSessionUser(req) {
   return null;
 }
 
+// Pesan untuk user saat sesinya ditolak (tidak boleh logout diam-diam).
+const SESSION_REJECT_MESSAGES = {
+  expired: "Sesi login Anda sudah berakhir. Silakan login kembali.",
+  company_unsupported: "Akses diblokir: akun Anda bukan akun company GMI atau GIS (akun Lourdes/multicompany tidak didukung di Aplikasi Budget). Silakan buat akun baru dengan company GMI atau GIS.",
+  invalid: "Sesi login tidak valid. Silakan login kembali."
+};
+
+// Mengembalikan { reason, message } bila request membawa token sesi yang ditolak; null bila tidak ada token / valid.
+function getSessionRejection(req) {
+  const cookies = parseCookies(req && req.headers && req.headers.cookie);
+  let token = cookies.budget_session || "";
+  if (!token) {
+    const m = String((req && req.headers && req.headers.authorization) || "").match(/^Bearer\s+(.+)$/i);
+    if (m) token = m[1];
+  }
+  if (!token) return null;
+  const reason = db.diagnoseSessionToken(token);
+  return reason ? { reason: reason, message: SESSION_REJECT_MESSAGES[reason] || SESSION_REJECT_MESSAGES.invalid } : null;
+}
+
+// Hapus sesi yang ditolak + simpan alasannya sebentar di cookie agar halaman login bisa menampilkannya
+// (redirect dari halaman lain tidak membawa parameter alasan).
+function rejectSessionCookies(res, rej) {
+  res.setHeader("Set-Cookie", [
+    "budget_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax",
+    "budget_reject=" + encodeURIComponent(rej.reason) + "; Path=/; Max-Age=120; SameSite=Lax"
+  ]);
+}
+
 function setSessionCookie(res, token) {
   const maxAge = 7 * 24 * 60 * 60; // 7 hari
   res.setHeader("Set-Cookie", "budget_session=" + encodeURIComponent(token) + "; Path=/; Max-Age=" + maxAge + "; HttpOnly; SameSite=Lax");
@@ -2344,8 +2373,10 @@ async function handleRequestInner(req, res) {
   // --- API: Info User Login Sekarang ---
   if (url === "/api/auth/me" && req.method === "GET") {
     if (!req.user) {
+      const rej = getSessionRejection(req);
+      if (rej) rejectSessionCookies(res, rej);
       res.writeHead(401, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ user: null, error: "Belum login" }));
+      res.end(JSON.stringify({ user: null, error: rej ? rej.message : "Belum login", reason: rej ? rej.reason : "no_session" }));
       return;
     }
     res.writeHead(200, { "Content-Type": "application/json" });
@@ -2373,7 +2404,9 @@ async function handleRequestInner(req, res) {
     } else {
       if (!req.user) {
         const nextTarget = (url === "/" ? "/index.html" : req.url);
-        res.writeHead(302, { Location: "/login.html?next=" + encodeURIComponent(nextTarget) });
+        const rej = getSessionRejection(req);
+        if (rej) rejectSessionCookies(res, rej);
+        res.writeHead(302, { Location: "/login.html?next=" + encodeURIComponent(nextTarget) + (rej ? "&reason=" + encodeURIComponent(rej.reason) : "") });
         res.end();
         return;
       }
@@ -2383,8 +2416,10 @@ async function handleRequestInner(req, res) {
   // --- API Guard: Semua endpoint /api/* (kecuali public) wajib terautentikasi ---
   if (url.startsWith("/api/")) {
     if (!req.user) {
+      const rej = getSessionRejection(req);
+      if (rej) rejectSessionCookies(res, rej);
       res.writeHead(401, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ error: "Sesi login diperlukan. Silakan login kembali.", require_login: true }));
+      res.end(JSON.stringify({ error: rej ? rej.message : "Sesi login diperlukan. Silakan login kembali.", reason: rej ? rej.reason : "no_session", require_login: true }));
       return;
     }
 

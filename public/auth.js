@@ -9,10 +9,12 @@
   async function checkAuth() {
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
+      const data = await res.json().catch(function () { return {}; });
       if (!res.ok) {
-        throw new Error("Sesi tidak valid");
+        const err = new Error(data.error || "Sesi tidak valid");
+        err.reason = data.reason || "";
+        throw err;
       }
-      const data = await res.json();
       if (!data || !data.user) {
         throw new Error("User kosong");
       }
@@ -25,7 +27,8 @@
       const currentPath = window.location.pathname;
       if (!currentPath.endsWith("/login.html")) {
         const nextTarget = currentPath + window.location.search;
-        window.location.href = "/login.html?next=" + encodeURIComponent(nextTarget);
+        const why = e && e.reason && e.reason !== "no_session" ? "&reason=" + encodeURIComponent(e.reason) : "";
+        window.location.href = "/login.html?next=" + encodeURIComponent(nextTarget) + why;
       }
       return null;
     }

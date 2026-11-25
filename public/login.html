@@ -170,6 +170,23 @@
 </div>
 
 <script>
+  // Alasan akses ditolak/sesi berakhir dari server: tampilkan, jangan diam-diam.
+  (function showRejectReason() {
+    const m = document.cookie.match(/(?:^|;\s*)budget_reject=([^;]+)/);
+    const reason = new URLSearchParams(window.location.search).get("reason") || (m ? decodeURIComponent(m[1]) : "");
+    document.cookie = "budget_reject=; Path=/; Max-Age=0";
+    const messages = {
+      expired: "Sesi login Anda sudah berakhir. Silakan login kembali.",
+      company_unsupported: "Akses diblokir: akun Anda bukan akun company GMI atau GIS (akun Lourdes/multicompany tidak didukung di Aplikasi Budget). Silakan buat akun baru dengan company GMI atau GIS.",
+      invalid: "Sesi login tidak valid. Silakan login kembali."
+    };
+    if (!reason || !messages[reason]) return;
+    const el = document.getElementById("loginAlert");
+    el.className = "login-alert error";
+    el.style.display = "block";
+    el.textContent = "⚠️ " + messages[reason];
+  })();
+
   async function handleLogin(e) {
     e.preventDefault();
     const alertEl = document.getElementById("loginAlert");
