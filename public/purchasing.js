@@ -7,10 +7,16 @@ let glMaster = { accounts: [], pihak_list: [], tipe_pihak_list: ["Pemasok", "Pel
 let pihakTipeMap = {};
 let glAccountMap = {};
 let purchasingRows = [];
+let purchasingRowMap = new Map(); // rowKey -> row (O(1) lookup)
 let pendingChanges = new Map(); // rowKey -> { nama_pihak, tipe_pihak, harga, purchasing_marked, purchasing_status, purchasing_note }
 let selectedRowKeys = new Set();
 let adminAuthorization = "";
 let lastPurchasingAuditId = "";
+let purchasingCurrentPage = 1;
+let purchasingPageSize = 100;
+let purchasingSearchTimer = null;
+let purchasingKpiTimer = null;
+let purchasingDelegationReady = false;
 
 function fmtRp(n) {
   return Math.round(Number(n) || 0).toLocaleString("id-ID");
@@ -68,9 +74,10 @@ function getAssetTypeForRow(akunName, unitPrice) {
 async function loadPurchasingData() {
   const statusEl = document.getElementById("statusPurchasing");
   if (statusEl) statusEl.innerHTML = '<span class="muted">Memuat seluruh data pengisian &amp; master pemasok...</span>';
+  initPurchasingTableDelegation();
   try {
-    const subs = await fetchWithAdminAuth("/api/submissions");
-    const [settingsResp, glResp] = await Promise.all([
+    const [subs, settingsResp, glResp] = await Promise.all([
+      fetchWithAdminAuth("/api/submissions"),
       fetch("/api/settings").then(r => r.json()).catch(() => ({})),
       fetch("/api/gl-master").then(r => r.json()).catch(() => null)
     ]);
@@ -363,6 +370,15 @@ function rebuildPurchasingRows() {
     if (pCmp !== 0) return pCmp;
     return a.akun.localeCompare(b.akun) || a.nama.localeCompare(b.nama);
   });
+
+  purchasingRowMap = new Map();
+  purchasingRows.forEach(r => {
+    r._baseSearchHay = [
+      r.budget_id, r.no_sumber, r.departemen, r.proyek, r.akun, r.no_akun, r.nama, r.keterangan
+    ].filter(Boolean).join(" ").toLowerCase();
+    purchasingRowMap.set(r.rowKey, r);
+  });
+  purchasingCurrentPage = 1;
 }
 
 function getEffectiveRow(row) {
@@ -388,8 +404,16 @@ function getEffectiveRow(row) {
   };
 }
 
-function setRowFieldChange(rowKey, patch) {
-  const row = purchasingRows.find(r => r.rowKey === rowKey);
+function schedulePurchasingKpiRefresh() {
+  if (purchasingKpiTimer) clearTimeout(purchasingKpiTimer);
+  purchasingKpiTimer = setTimeout(() => {
+    purchasingKpiTimer = null;
+    renderPurchasingKPI();
+  }, 180);
+}
+
+function setRowFieldChange(rowKey, patch, opts) {
+  const row = purchasingRowMap.get(rowKey);
   if (!row) return;
   const current = Object.assign({}, pendingChanges.get(rowKey) || {});
   Object.assign(current, patch);
@@ -406,8 +430,11 @@ function setRowFieldChange(rowKey, patch) {
   } else {
     pendingChanges.set(rowKey, current);
   }
-  updateDirtyBar();
-  renderPurchasingKPI();
+  if (!opts || !opts.skipUiRefresh) {
+    updateDirtyBar();
+    if (opts && opts.immediateKpi) renderPurchasingKPI();
+    else schedulePurchasingKpiRefresh();
+  }
 }
 
 function rebuildAndRenderPurchasing() {
@@ -446,14 +473,40 @@ function getFilteredPurchasingRows() {
     if (fStatus === "dirty" && !eff.isDirty) return false;
 
     if (q) {
-      const hay = [
-        row.budget_id, row.no_sumber, row.departemen, row.proyek, row.akun, row.no_akun,
-        row.nama, row.keterangan, eff.nama_pihak, eff.purchasing_note, eff.asset_type
-      ].filter(Boolean).join(" ").toLowerCase();
-      if (!hay.includes(q)) return false;
+      const matchBase = row._baseSearchHay ? row._baseSearchHay.includes(q) : false;
+      if (!matchBase) {
+        const dynHay = [eff.nama_pihak, eff.purchasing_note, eff.asset_type].filter(Boolean).join(" ").toLowerCase();
+        if (!dynHay.includes(q)) return false;
+      }
     }
     return true;
   });
+}
+
+function onPurchasingSearchInput() {
+  if (purchasingSearchTimer) clearTimeout(purchasingSearchTimer);
+  purchasingSearchTimer = setTimeout(() => {
+    purchasingSearchTimer = null;
+    purchasingCurrentPage = 1;
+    renderPurchasingTable();
+  }, 180);
+}
+
+function onPurchasingFilterChange() {
+  purchasingCurrentPage = 1;
+  renderPurchasingTable();
+}
+
+function setPurchasingPage(page) {
+  purchasingCurrentPage = Math.max(1, Number(page) || 1);
+  renderPurchasingTable();
+}
+
+function setPurchasingPageSize(size) {
+  const n = Number(size) || 100;
+  purchasingPageSize = Math.max(25, n);
+  purchasingCurrentPage = 1;
+  renderPurchasingTable();
 }
 
 function renderPurchasingKPI() {
@@ -496,29 +549,148 @@ function renderStatusPillHtml(eff) {
   return '<button type="button" class="purchasing-mark-btn" title="Klik untuk tandai / verifikasi">⬜ Belum Tandai</button>';
 }
 
+function renderPurchasingPagination(totalCount, totalPages, startIdx, endIdx) {
+  const topEl = document.getElementById("purchasingPaginationTop");
+  const botEl = document.getElementById("purchasingPaginationBottom");
+  if (!topEl && !botEl) return;
+
+  const selCount = selectedRowKeys.size;
+  const infoText = totalCount === 0
+    ? "0 item tampil"
+    : `Menampilkan <b>${(startIdx + 1).toLocaleString("id-ID")}–${endIdx.toLocaleString("id-ID")}</b> dari <b>${totalCount.toLocaleString("id-ID")}</b> baris (Hal. ${purchasingCurrentPage}/${totalPages})` +
+      (selCount > 0 ? ` &bull; <span style="color:var(--primary); font-weight:700;">${selCount.toLocaleString("id-ID")} dipilih</span>` : "");
+
+  const makeControls = (withSizeSelect) => {
+    if (totalCount === 0) return "";
+    const prevDis = purchasingCurrentPage <= 1 ? "disabled" : "";
+    const nextDis = purchasingCurrentPage >= totalPages ? "disabled" : "";
+    const sizeSelect = withSizeSelect
+      ? `<label style="font-size:.78rem; color:var(--muted); margin:0 4px 0 0;">Baris/hal:</label>
+         <select aria-label="Jumlah baris per halaman" onchange="setPurchasingPageSize(this.value)">
+           ${[50, 100, 200, 500].map(n => `<option value="${n}" ${purchasingPageSize === n ? "selected" : ""}>${n}</option>`).join("")}
+         </select>`
+      : "";
+    return `<div class="purchasing-pagination-controls">
+      ${sizeSelect}
+      <button type="button" class="btn btn-outline btn-xs" ${prevDis} onclick="setPurchasingPage(1)">⏮</button>
+      <button type="button" class="btn btn-outline btn-xs" ${prevDis} onclick="setPurchasingPage(${purchasingCurrentPage - 1})">◀ Prev</button>
+      <span style="font-weight:700; padding:0 6px;">${purchasingCurrentPage} / ${totalPages}</span>
+      <button type="button" class="btn btn-outline btn-xs" ${nextDis} onclick="setPurchasingPage(${purchasingCurrentPage + 1})">Next ▶</button>
+      <button type="button" class="btn btn-outline btn-xs" ${nextDis} onclick="setPurchasingPage(${totalPages})">⏭</button>
+    </div>`;
+  };
+
+  if (topEl) topEl.innerHTML = `<div>${infoText}</div>${makeControls(true)}`;
+  if (botEl) botEl.innerHTML = `<div>${infoText}</div>${makeControls(false)}`;
+}
+
+function initPurchasingTableDelegation() {
+  if (purchasingDelegationReady) return;
+  const tb = document.getElementById("tbodyPurchasing");
+  if (!tb || typeof tb.addEventListener !== "function") return;
+  purchasingDelegationReady = true;
+
+  tb.addEventListener("change", e => {
+    const chk = e.target && e.target.closest ? e.target.closest(".pur-row-chk") : null;
+    if (!chk) return;
+    const tr = chk.closest("tr");
+    const rowKey = tr && tr.dataset ? tr.dataset.rowKey : "";
+    if (!rowKey) return;
+    if (chk.checked) selectedRowKeys.add(rowKey);
+    else selectedRowKeys.delete(rowKey);
+  });
+
+  tb.addEventListener("click", e => {
+    const statusCell = e.target && e.target.closest ? e.target.closest(".pur-status-cell") : null;
+    if (!statusCell) return;
+    const tr = statusCell.closest("tr");
+    const rowKey = tr && tr.dataset ? tr.dataset.rowKey : "";
+    const row = purchasingRowMap.get(rowKey);
+    if (!row) return;
+
+    const curEff = getEffectiveRow(row);
+    let nextMarked = true;
+    let nextStatus = "Ditandai";
+    if (!curEff.purchasing_marked && !curEff.purchasing_status) {
+      nextMarked = true;
+      nextStatus = "Ditandai";
+    } else if (curEff.purchasing_status === "Ditandai" || (curEff.purchasing_marked && curEff.purchasing_status !== "Terverifikasi")) {
+      nextMarked = true;
+      nextStatus = "Terverifikasi";
+    } else {
+      nextMarked = false;
+      nextStatus = "";
+    }
+    setRowFieldChange(rowKey, { purchasing_marked: nextMarked, purchasing_status: nextStatus });
+    const newEff = getEffectiveRow(row);
+    statusCell.innerHTML = renderStatusPillHtml(newEff);
+    tr.classList.toggle("purchasing-dirty-row", newEff.isDirty);
+  });
+
+  tb.addEventListener("input", e => {
+    const target = e.target;
+    if (!target || !target.classList || !target.closest) return;
+    const tr = target.closest("tr");
+    const rowKey = tr && tr.dataset ? tr.dataset.rowKey : "";
+    const row = purchasingRowMap.get(rowKey);
+    if (!row) return;
+
+    if (target.classList.contains("pur-inp-pihak")) {
+      const val = target.value.trim();
+      const patch = { nama_pihak: val };
+      const known = pihakTipeMap[val.toLowerCase()];
+      if (known) patch.tipe_pihak = known;
+      setRowFieldChange(rowKey, patch);
+      tr.classList.toggle("purchasing-dirty-row", pendingChanges.has(rowKey));
+    } else if (target.classList.contains("pur-inp-harga")) {
+      const val = Number(target.value) || 0;
+      setRowFieldChange(rowKey, { harga: val });
+      const newEff = getEffectiveRow(row);
+      const totalCell = tr.querySelector(".pur-total-cell");
+      if (totalCell) totalCell.textContent = "Rp " + fmtRp(newEff.annualTotal);
+      if (isAssetTrackedAccount(row.akun)) {
+        const assetBadge = tr.querySelector(".pur-asset-badge");
+        if (assetBadge) {
+          assetBadge.className = "pur-asset-badge " + (newEff.asset_type === "Asset" ? "asset-badge" : "non-asset-badge");
+          assetBadge.textContent = newEff.asset_type === "Asset" ? "🏢 Asset (>=5Jt)" : "Non Asset";
+        }
+      }
+      tr.classList.toggle("purchasing-dirty-row", newEff.isDirty);
+    } else if (target.classList.contains("pur-inp-note")) {
+      setRowFieldChange(rowKey, { purchasing_note: target.value.trim() });
+      tr.classList.toggle("purchasing-dirty-row", pendingChanges.has(rowKey));
+    }
+  });
+}
+
 function renderPurchasingTable() {
+  initPurchasingTableDelegation();
   const list = getFilteredPurchasingRows();
   const tb = document.getElementById("tbodyPurchasing");
-  tb.innerHTML = "";
 
   if (list.length === 0) {
     tb.innerHTML = '<tr><td colspan="10" class="muted" style="text-align:center; padding:24px;">Tidak ada item yang cocok dengan filter saat ini.</td></tr>';
+    renderPurchasingPagination(0, 1, 0, 0);
     return;
   }
 
-  list.forEach(row => {
-    const eff = getEffectiveRow(row);
-    const tr = document.createElement("tr");
-    tr.dataset.rowKey = row.rowKey;
-    if (eff.isDirty) tr.classList.add("purchasing-dirty-row");
+  const pageSize = Math.max(25, Number(purchasingPageSize) || 100);
+  const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+  if (purchasingCurrentPage > totalPages) purchasingCurrentPage = totalPages;
+  if (purchasingCurrentPage < 1) purchasingCurrentPage = 1;
 
+  const startIdx = (purchasingCurrentPage - 1) * pageSize;
+  const endIdx = Math.min(list.length, startIdx + pageSize);
+  const pageRows = list.slice(startIdx, endIdx);
+
+  const htmlChunks = pageRows.map(row => {
+    const eff = getEffectiveRow(row);
     const assetHtml = eff.asset_type
       ? (eff.asset_type === "Asset"
-          ? `<span class="asset-badge" id="asset-${escapeHtml(row.rowKey)}">🏢 Asset (&ge;5Jt)</span>`
-          : `<span class="non-asset-badge" id="asset-${escapeHtml(row.rowKey)}">Non Asset</span>`)
+          ? `<span class="pur-asset-badge asset-badge">🏢 Asset (&ge;5Jt)</span>`
+          : `<span class="pur-asset-badge non-asset-badge">Non Asset</span>`)
       : "";
-
-    tr.innerHTML = `
+    return `<tr data-row-key="${escapeHtml(row.rowKey)}"${eff.isDirty ? ' class="purchasing-dirty-row"' : ""}>
       <td style="text-align:center;"><input type="checkbox" class="pur-row-chk" ${selectedRowKeys.has(row.rowKey) ? "checked" : ""}></td>
       <td style="text-align:center;" class="pur-status-cell">${renderStatusPillHtml(eff)}</td>
       <td style="font-size:.8rem;">
@@ -547,69 +719,11 @@ function renderPurchasingTable() {
       <td><input type="number" class="pur-inp-harga mon" min="0" step="1000" value="${eff.harga}" style="width:100%; padding:5px 7px; font-size:.82rem; text-align:right; font-weight:700;"></td>
       <td class="mon pur-total-cell" style="text-align:right; font-weight:700; color:var(--primary-dark);">Rp ${fmtRp(eff.annualTotal)}</td>
       <td><input type="text" class="pur-inp-note" value="${escapeHtml(eff.purchasing_note)}" placeholder="Catatan tim purchasing..." style="width:100%; padding:5px 7px; font-size:.8rem;"></td>
-    `;
-
-    tr.querySelector(".pur-row-chk").addEventListener("change", e => {
-      if (e.target.checked) selectedRowKeys.add(row.rowKey);
-      else selectedRowKeys.delete(row.rowKey);
-    });
-
-    tr.querySelector(".pur-status-cell").addEventListener("click", () => {
-      const curEff = getEffectiveRow(row);
-      let nextMarked = true;
-      let nextStatus = "Ditandai";
-      if (!curEff.purchasing_marked && !curEff.purchasing_status) {
-        nextMarked = true;
-        nextStatus = "Ditandai";
-      } else if (curEff.purchasing_status === "Ditandai" || (curEff.purchasing_marked && curEff.purchasing_status !== "Terverifikasi")) {
-        nextMarked = true;
-        nextStatus = "Terverifikasi";
-      } else {
-        nextMarked = false;
-        nextStatus = "";
-      }
-      setRowFieldChange(row.rowKey, { purchasing_marked: nextMarked, purchasing_status: nextStatus });
-      const newEff = getEffectiveRow(row);
-      tr.querySelector(".pur-status-cell").innerHTML = renderStatusPillHtml(newEff);
-      tr.classList.toggle("purchasing-dirty-row", newEff.isDirty);
-    });
-
-    const inpPihak = tr.querySelector(".pur-inp-pihak");
-    inpPihak.addEventListener("input", () => {
-      const val = inpPihak.value.trim();
-      const patch = { nama_pihak: val };
-      const known = pihakTipeMap[val.toLowerCase()];
-      if (known) {
-        patch.tipe_pihak = known;
-      }
-      setRowFieldChange(row.rowKey, patch);
-      tr.classList.toggle("purchasing-dirty-row", pendingChanges.has(row.rowKey));
-    });
-
-    const inpHarga = tr.querySelector(".pur-inp-harga");
-    inpHarga.addEventListener("input", () => {
-      const val = Number(inpHarga.value) || 0;
-      setRowFieldChange(row.rowKey, { harga: val });
-      const newEff = getEffectiveRow(row);
-      tr.querySelector(".pur-total-cell").textContent = "Rp " + fmtRp(newEff.annualTotal);
-      if (isAssetTrackedAccount(row.akun)) {
-        const assetBadge = document.getElementById("asset-" + row.rowKey);
-        if (assetBadge) {
-          assetBadge.className = newEff.asset_type === "Asset" ? "asset-badge" : "non-asset-badge";
-          assetBadge.textContent = newEff.asset_type === "Asset" ? "🏢 Asset (>=5Jt)" : "Non Asset";
-        }
-      }
-      tr.classList.toggle("purchasing-dirty-row", newEff.isDirty);
-    });
-
-    const inpNote = tr.querySelector(".pur-inp-note");
-    inpNote.addEventListener("input", () => {
-      setRowFieldChange(row.rowKey, { purchasing_note: inpNote.value.trim() });
-      tr.classList.toggle("purchasing-dirty-row", pendingChanges.has(row.rowKey));
-    });
-
-    tb.appendChild(tr);
+    </tr>`;
   });
+
+  tb.innerHTML = htmlChunks.join("");
+  renderPurchasingPagination(list.length, totalPages, startIdx, endIdx);
 }
 
 function toggleSelectAllPurchasing(checked) {
@@ -639,9 +753,11 @@ function applyBulkToSelected() {
 
   let count = 0;
   selectedRowKeys.forEach(k => {
-    setRowFieldChange(k, patch);
+    setRowFieldChange(k, patch, { skipUiRefresh: true });
     count++;
   });
+  updateDirtyBar();
+  renderPurchasingKPI();
   renderPurchasingTable();
   showToast(`Diterapkan ke ${count} baris (klik Simpan Perubahan untuk mengirim ke database)`, "success");
 }
@@ -652,8 +768,10 @@ function markSelectedRows(statusStr, markedBool) {
     return;
   }
   selectedRowKeys.forEach(k => {
-    setRowFieldChange(k, { purchasing_marked: markedBool, purchasing_status: statusStr });
+    setRowFieldChange(k, { purchasing_marked: markedBool, purchasing_status: statusStr }, { skipUiRefresh: true });
   });
+  updateDirtyBar();
+  renderPurchasingKPI();
   renderPurchasingTable();
   showToast(`${selectedRowKeys.size} baris diperbarui status tandanya`, "info");
 }
@@ -690,18 +808,20 @@ function autoFillVendors() {
     const itemKey = [r.akun, r.nama.toLowerCase(), r.satuan.toLowerCase()].join("||");
     const refVendor = itemVendorMap.get(itemKey);
     if (refVendor) {
-      setRowFieldChange(r.rowKey, { nama_pihak: refVendor.nama_pihak, tipe_pihak: refVendor.tipe_pihak || "Pemasok", purchasing_marked: true, purchasing_status: eff.purchasing_status || "Ditandai" });
+      setRowFieldChange(r.rowKey, { nama_pihak: refVendor.nama_pihak, tipe_pihak: refVendor.tipe_pihak || "Pemasok", purchasing_marked: true, purchasing_status: eff.purchasing_status || "Ditandai" }, { skipUiRefresh: true });
       matchedCount++;
       return;
     }
     const hay = (r.nama + " " + r.keterangan).toLowerCase();
     const glVendor = vendorMatchers.find(vm => hay.includes(vm.needleFull) || (vm.needleCore && hay.includes(vm.needleCore)) || (vm.needlePrefix && hay.includes(vm.needlePrefix)));
     if (glVendor) {
-      setRowFieldChange(r.rowKey, { nama_pihak: glVendor.nama, tipe_pihak: glVendor.tipe, purchasing_marked: true, purchasing_status: eff.purchasing_status || "Ditandai" });
+      setRowFieldChange(r.rowKey, { nama_pihak: glVendor.nama, tipe_pihak: glVendor.tipe, purchasing_marked: true, purchasing_status: eff.purchasing_status || "Ditandai" }, { skipUiRefresh: true });
       matchedCount++;
     }
   });
 
+  updateDirtyBar();
+  renderPurchasingKPI();
   renderPurchasingTable();
   document.getElementById("statusPurchasing").innerHTML = matchedCount > 0
     ? `<span class="ok-msg">🤖 ${matchedCount} baris otomatis diisi Nama Pemasok &amp; ditandai. Periksa lalu klik Simpan Perubahan ke Database.</span>`
@@ -743,12 +863,14 @@ function autoFillPricesFromSimilar() {
       if (Object.keys(patch).length > 0) {
         patch.purchasing_marked = true;
         if (!eff.purchasing_status) patch.purchasing_status = "Ditandai";
-        setRowFieldChange(r.rowKey, patch);
+        setRowFieldChange(r.rowKey, patch, { skipUiRefresh: true });
         updated++;
       }
     }
   });
 
+  updateDirtyBar();
+  renderPurchasingKPI();
   renderPurchasingTable();
   document.getElementById("statusPurchasing").innerHTML = updated > 0
     ? `<span class="ok-msg">⚡ ${updated} baris diisi otomatis berdasarkan harga &amp; pemasok item sejenis. Klik Simpan Perubahan untuk menyimpan.</span>`
@@ -781,7 +903,7 @@ async function savePurchasingChanges() {
   if (pendingChanges.size === 0) return;
   const updates = [];
   pendingChanges.forEach((patch, rowKey) => {
-    const row = purchasingRows.find(r => r.rowKey === rowKey);
+    const row = purchasingRowMap.get(rowKey);
     if (!row) return;
     updates.push(Object.assign({
       submission_id: row.submission_id,
@@ -885,6 +1007,10 @@ window.loadPurchasingData = loadPurchasingData;
 window.bukaModalRiwayatPurchasing = bukaModalRiwayatPurchasing;
 window.tutupModalRiwayatPurchasing = tutupModalRiwayatPurchasing;
 window.renderPurchasingTable = renderPurchasingTable;
+window.onPurchasingSearchInput = onPurchasingSearchInput;
+window.onPurchasingFilterChange = onPurchasingFilterChange;
+window.setPurchasingPage = setPurchasingPage;
+window.setPurchasingPageSize = setPurchasingPageSize;
 window.rebuildAndRenderPurchasing = rebuildAndRenderPurchasing;
 window.toggleSelectAllPurchasing = toggleSelectAllPurchasing;
 window.autoFillVendors = autoFillVendors;

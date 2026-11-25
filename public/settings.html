@@ -89,11 +89,11 @@
     </div>
   </div>
 
-  <div class="card">
-    <h2>➕ Tambah Departemen Baru</h2>
+  <div class="card" id="cardSettingDepartemen">
+    <h2>🏢 Setting Departemen &amp; Penggabungan Departemen yang Sama</h2>
     <div class="grid-2">
       <div>
-        <label>Nama Departemen <span style="color:var(--danger)">*</span></label>
+        <label>Tambah Nama Departemen Baru <span style="color:var(--danger)">*</span></label>
         <input type="text" id="inputDept" placeholder="Contoh: MARKETING">
       </div>
       <div style="display:flex; align-items:end; gap:8px;">
@@ -101,6 +101,45 @@
       </div>
     </div>
     <div id="msgDept" style="margin-top:8px; min-height:20px;"></div>
+
+    <div style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
+        <div>
+          <h3 style="margin:0 0 4px 0; font-size:1rem; color:var(--primary-dark);">🔗 Ceklis Departemen yang Sama (Untuk Grafik, Resume &amp; Ringkasan)</h3>
+          <p class="muted" style="margin:0; font-size:.84rem;">
+            Jika Anda memiliki beberapa departemen berbeda di Kuesioner (contoh: <b>GA</b>, <b>GA-BUILDING</b>, <b>GA-EXPEDITOR</b>) yang sebenarnya adalah <b>1 departemen yang sama</b>, centang departemen-departemen tersebut di bawah ini lalu isi <b>Nama Departemen Gabungan</b> yang akan ditampilkan pada <b>Grafik</b>, <b>Resume Eksekutif</b>, dan <b>Ringkasan Admin</b>.
+          </p>
+        </div>
+        <span id="deptMergeSummaryBadge" class="badge-count-pill" style="font-size:.82rem;">0 gabungan aktif</span>
+      </div>
+
+      <div style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-top:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <strong style="font-size:.83rem; color:var(--primary-dark);">1. Centang Departemen yang Merupakan Departemen yang Sama (<span id="deptMergeCheckedCount">0</span> dipilih):</strong>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-xs" onclick="pilihPresetDepartemenGA()">🪄 Centang Semua GA (GA, GA-BUILDING, GA-EXPEDITOR)</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="resetPilihanGrupDepartemen()">❌ Reset Centang</button>
+          </div>
+        </div>
+        <div id="wrapDeptMergeCheckboxes" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(175px, 1fr)); gap:8px; margin-bottom:12px;"></div>
+
+        <div style="display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px;">
+          <div style="flex:1; min-width:240px;">
+            <label for="inputDeptMergeTargetName" style="font-size:.82rem; font-weight:700;">2. Nama Departemen Gabungan yang Ditampilkan di Grafik, Resume &amp; Ringkasan <span style="color:var(--danger)">*</span></label>
+            <input type="text" id="inputDeptMergeTargetName" placeholder="Contoh: GA" style="margin-top:4px;">
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button type="button" class="btn btn-primary" onclick="simpanGrupDepartemenSama()">🔗 Simpan sebagai Departemen yang Sama</button>
+          </div>
+        </div>
+        <div id="msgDeptMerge" style="margin-top:8px; min-height:20px;"></div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <strong style="font-size:.84rem; color:var(--primary-dark); display:block; margin-bottom:6px;">📋 Daftar Penggabungan Departemen yang Aktif:</strong>
+        <div id="listActiveDeptMergeGroups"></div>
+      </div>
+    </div>
   </div>
 
   <div class="card">

@@ -244,6 +244,37 @@ function normalizeForecastSiteMapObj(rawMap) {
   return out;
 }
 
+function normalizeDeptAliasMapObj(rawMap) {
+  const out = {};
+  if (!rawMap || typeof rawMap !== "object" || Array.isArray(rawMap)) return out;
+  Object.keys(rawMap).forEach(function (k) {
+    const cleanKey = String(k || "").replace(/\s+/g, " ").trim();
+    if (!cleanKey) return;
+    const rawVal = rawMap[k];
+    if (rawVal === undefined || rawVal === null) return;
+    const cleanVal = String(rawVal || "").replace(/\s+/g, " ").trim();
+    if (!cleanVal) return;
+    out[cleanKey] = cleanVal;
+  });
+  return out;
+}
+
+function resolveEffectiveDeptServer(rawDept, useAlias) {
+  const d = String(rawDept || "").replace(/\s+/g, " ").trim();
+  if (!d || useAlias === false) return d;
+  const map = settings && settings.dept_alias_map && typeof settings.dept_alias_map === "object"
+    ? settings.dept_alias_map
+    : {};
+  if (map[d]) return String(map[d]).trim();
+  const low = d.toLowerCase();
+  const keys = Object.keys(map);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    if (k.toLowerCase() === low && map[k]) return String(map[k]).trim();
+  }
+  return d;
+}
+
 function normalizeCompareCogsRp(v) {
   const n = toNum(v);
   if (!Number.isFinite(n) || n < 0) return 0;
@@ -257,6 +288,7 @@ let settings = {
   dept_akun_map: {},         // dept -> [nama akun, ...]
   active_combinations: [],   // [{dept, proyek}, ...] yang aktif untuk kuesioner
   forecast_site_map: {},     // site Forecast -> nama proyek Budget/Kuesioner
+  dept_alias_map: {},        // raw departemen -> nama departemen gabungan (untuk Grafik, Resume & Ringkasan)
   admin_password_enabled: false,
   asset_threshold: DEFAULT_ASSET_THRESHOLD,
   depreciation_years: DEFAULT_DEPRECIATION_YEARS,
@@ -276,6 +308,9 @@ try {
     if (saved.active_combinations) settings.active_combinations = saved.active_combinations;
     if (saved.forecast_site_map && typeof saved.forecast_site_map === "object") {
       settings.forecast_site_map = normalizeForecastSiteMapObj(saved.forecast_site_map);
+    }
+    if (saved.dept_alias_map && typeof saved.dept_alias_map === "object") {
+      settings.dept_alias_map = normalizeDeptAliasMapObj(saved.dept_alias_map);
     }
     if (typeof saved.admin_password_enabled === "boolean") settings.admin_password_enabled = saved.admin_password_enabled;
     if (typeof saved.admin_password_hash === "string") settings.admin_password_hash = saved.admin_password_hash;
@@ -545,6 +580,26 @@ function registerOrEnableProject(rawProyek, departemen) {
   };
 }
 
+function normalizeCompareLiniTagServer(val) {
+  const raw = String(val || "").trim().toUpperCase().replace(/\s+/g, " ");
+  if (!raw) return "";
+  if (raw === "LV" || raw === "BUDGET LV" || raw === "SEWA KENDARAAN") return "LV";
+  if (raw === "MANPOWER" || raw === "MAN POWER" || raw === "HR SALARY" || raw === "SALARY") return "MANPOWER";
+  if (raw === "UMUM" || raw === "OPERASIONAL" || raw === "NON" || raw === "AC PART" || raw === "ELECTRICAL") return "UMUM";
+  return "";
+}
+
+function inferDefaultCompareLiniServer(akunName, departemen, detailNama) {
+  const akLow = String(akunName || "").trim().toLowerCase();
+  const nmLow = String(detailNama || "").trim().toLowerCase();
+  const deptUp = String(departemen || "").trim().toUpperCase();
+  if (akLow === "biaya sewa kendaraan") return "LV";
+  if (/(\bhr\s*salary\b|\bbiaya\s*gaji\b|\bgaji\b|\bsalary\b|\bupah\b|\bpayroll\b|\bman\s*power\b|\bmanpower\b)/i.test(akLow)) return "MANPOWER";
+  if (deptUp === "HR" && /(\bgaji\b|\bsalary\b|\bupah\b|\bpayroll\b|\btunjangan\b|\bman\s*power\b|\bmanpower\b)/i.test(akLow + " " + nmLow)) return "MANPOWER";
+  if (/(\bhr\s*salary\b|\bgaji\s*karyawan\b|\bsalary\s*karyawan\b|\bbiaya\s*gaji\b|\bpayroll\b|\bman\s*power\b|\bmanpower\b)/i.test(nmLow)) return "MANPOWER";
+  return "UMUM";
+}
+
 function expandDetailItemsServer(items, akunName, departemen) {
   const expanded = [];
   (Array.isArray(items) ? items : []).forEach(function (di) {
@@ -556,6 +611,7 @@ function expandDetailItemsServer(items, akunName, departemen) {
     const qty = toNum(di.qty);
     const harga = toNum(di.harga);
     const lineTotal = qty * harga;
+    const normLini = normalizeCompareLiniTagServer(di.compare_lini);
     months.forEach(function (m, mOrderIdx) {
       const mId = (di._monthly_ids && di._monthly_ids[m])
         ? String(di._monthly_ids[m]).trim()
@@ -571,6 +627,7 @@ function expandDetailItemsServer(items, akunName, departemen) {
         no_sumber: String(di.no_sumber || "").trim(),
         no_akun: String(di.no_akun || "").trim(),
         tipe_akun: String(di.tipe_akun || "").trim(),
+        compare_lini: normLini || undefined,
         purchasing_marked: di.purchasing_marked ? true : undefined,
         purchasing_status: di.purchasing_status || undefined,
         purchasing_note: di.purchasing_note || undefined,
@@ -901,6 +958,7 @@ function getRequiredDbScopes(url, method) {
     url === "/api/submissions/move-account" ||
     url === "/api/submissions/move-department" ||
     url === "/api/kuesioner/move-department" ||
+    url === "/api/kuesioner/move-all-department" ||
     url === "/api/submissions/purchasing-update" ||
     url === "/api/submissions/no-sumber-update" ||
     url === "/api/submissions/no-sumber-import-excel" ||
@@ -1186,6 +1244,7 @@ function denyAdminRequest(req, res, url) {
     url.startsWith("/api/submissions/split") ||
     url.startsWith("/api/submissions/move") ||
     url.startsWith("/api/kuesioner/move-department") ||
+    url === "/api/kuesioner/move-all-department" ||
     url.startsWith("/api/submissions/purchasing") ||
     url.startsWith("/api/submissions/no-sumber") ||
     url.startsWith("/api/submissions/sync-gl") ||
@@ -1857,6 +1916,12 @@ function enrichDetailItemGl(di, akunName, opts) {
   if (copy.purchasing_marked !== undefined) copy.purchasing_marked = !!copy.purchasing_marked;
   if (copy.purchasing_status !== undefined) copy.purchasing_status = String(copy.purchasing_status || "").trim();
   if (copy.purchasing_note !== undefined) copy.purchasing_note = String(copy.purchasing_note || "").trim();
+  const normLiniTag = normalizeCompareLiniTagServer(copy.compare_lini);
+  if (normLiniTag) {
+    copy.compare_lini = normLiniTag;
+  } else if (copy.compare_lini !== undefined) {
+    delete copy.compare_lini;
+  }
 
   const assetTag = getAssetIdentity(akunName, copy.harga);
   if (assetTag) {
@@ -2663,6 +2728,7 @@ async function handleRequest(req, res) {
   // --- API: get setting mapping dept-proyek & aturan asset/depresiasi ---
   if (url === "/api/settings" && req.method === "GET") {
     const publicSettings = Object.assign({}, settings, {
+      dept_alias_map: normalizeDeptAliasMapObj(settings.dept_alias_map),
       asset_threshold: getAssetThreshold(),
       depreciation_years: getDepreciationYears(),
       compare_cogs_rp: normalizeCompareCogsRp(settings.compare_cogs_rp),
@@ -2809,6 +2875,9 @@ async function handleRequest(req, res) {
         if (d.forecast_site_map && typeof d.forecast_site_map === "object") {
           settings.forecast_site_map = normalizeForecastSiteMapObj(d.forecast_site_map);
         }
+        if (d.dept_alias_map && typeof d.dept_alias_map === "object") {
+          settings.dept_alias_map = normalizeDeptAliasMapObj(d.dept_alias_map);
+        }
         if (d.asset_threshold !== undefined && Number.isFinite(Number(d.asset_threshold)) && Number(d.asset_threshold) >= 0) {
           settings.asset_threshold = Number(d.asset_threshold);
         }
@@ -2924,6 +2993,34 @@ async function handleRequest(req, res) {
       } catch (e) {
         res.writeHead(400, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "Gagal menyimpan penyamaan site: " + e.message }));
+      }
+    });
+    return;
+  }
+
+  // --- API: save setting penggabungan Departemen yang Sama (untuk Grafik, Resume & Ringkasan) ---
+  if (url === "/api/settings/dept-alias-map" && req.method === "POST") {
+    let body = "";
+    req.on("data", function (c) { body += c; });
+    req.on("end", async function () {
+      try {
+        const d = JSON.parse(body || "{}");
+        settings.dept_alias_map = normalizeDeptAliasMapObj(d.dept_alias_map);
+        await saveSettings();
+        const safeSettings = Object.assign({}, settings, {
+          dept_alias_map: settings.dept_alias_map
+        });
+        delete safeSettings.admin_password_hash;
+        delete safeSettings.admin_password_enabled;
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({
+          ok: true,
+          dept_alias_map: settings.dept_alias_map,
+          settings: safeSettings
+        }));
+      } catch (e) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Gagal menyimpan penggabungan departemen: " + e.message }));
       }
     });
     return;
@@ -4143,14 +4240,19 @@ async function handleRequest(req, res) {
           const finalItemTipe = isBiayaPeralatanKerjaAccount(akunName)
             ? getDeptSpecificTipeAkun(akunName, departemen, gl.tipe_akun)
             : (rawItemTipe || String(gl.tipe_akun || "").trim());
+          const itemCompareLini = normalizeCompareLiniTagServer(it.compare_lini);
           const m = {
             akun: akunName,
             kategori: String(it.kategori || ""),
             no_akun: String(it.no_akun || gl.no_akun || "").trim(),
             tipe_akun: finalItemTipe,
+            compare_lini: itemCompareLini || undefined,
             skipped: !!it.skipped,
             detail_items: Array.isArray(it.detail_items) ? it.detail_items.map(function (di) {
               const normalizedDi = enrichDetailItemGl(Object.assign({}, di), akunName, { departemen: departemen, forceDeptRule: true });
+              if (!normalizedDi.compare_lini && itemCompareLini) {
+                normalizedDi.compare_lini = itemCompareLini;
+              }
               const normBulan = getMonthKeyFromAny(normalizedDi.bulan);
               if (normBulan && normBulan !== "setiap_bulan") normalizedDi.bulan = normBulan;
               normalizedDi.qty = toNum(normalizedDi.qty);
@@ -4851,6 +4953,82 @@ async function handleRequest(req, res) {
         }
         const undoneAt = new Date().toISOString();
 
+        if (audit.move_type === "department_all") {
+          const srcIdxSub = submissions.findIndex(function (s) { return s.id === audit.submission_id; });
+          const tgtIdxSub = submissions.findIndex(function (s) { return s.id === audit.target_submission_id; });
+          const upsertQueue = [];
+          const deleteIds = [];
+          let safeSource = null;
+          let safeTarget = null;
+
+          if (srcIdxSub >= 0 && audit.before_source_items && typeof audit.before_source_items === "object") {
+            const restoredSrcSub = JSON.parse(JSON.stringify(submissions[srcIdxSub]));
+            const srcItems = restoredSrcSub.items || [];
+            Object.keys(audit.before_source_items).forEach(function (akName) {
+              const snap = audit.before_source_items[akName];
+              if (!snap) return;
+              const sIdx = srcItems.findIndex(function (it) { return it.akun === akName; });
+              const cloned = JSON.parse(JSON.stringify(snap));
+              if (sIdx >= 0) srcItems[sIdx] = cloned;
+              else srcItems.push(cloned);
+            });
+            restoredSrcSub.items = srcItems;
+            restoredSrcSub.total_tahunan = srcItems.reduce(function (s, it) { return s + (it.skipped ? 0 : toNum(it.total)); }, 0);
+            restoredSrcSub.updated_at = undoneAt;
+            submissions[srcIdxSub] = restoredSrcSub;
+            safeSource = Object.assign({}, restoredSrcSub);
+            delete safeSource.draft_token;
+            if (db.isRemote) upsertQueue.push(restoredSrcSub);
+          }
+
+          if (tgtIdxSub >= 0 && audit.before_target_items && typeof audit.before_target_items === "object") {
+            const curTgtSub = JSON.parse(JSON.stringify(submissions[tgtIdxSub]));
+            const tItems = curTgtSub.items || [];
+            Object.keys(audit.before_target_items).forEach(function (akName) {
+              const snap = audit.before_target_items[akName];
+              const tIdx = tItems.findIndex(function (it) { return it.akun === akName; });
+              if (snap) {
+                const cloned = JSON.parse(JSON.stringify(snap));
+                if (tIdx >= 0) tItems[tIdx] = cloned;
+                else tItems.push(cloned);
+              } else if (tIdx >= 0) {
+                tItems[tIdx].detail_items = [];
+                tItems[tIdx].skipped = true;
+                MONTH_KEYS.forEach(function (k) { tItems[tIdx][k] = 0; });
+                tItems[tIdx].total = 0;
+              }
+            });
+            curTgtSub.items = tItems;
+            curTgtSub.total_tahunan = tItems.reduce(function (s, it) { return s + (it.skipped ? 0 : toNum(it.total)); }, 0);
+            curTgtSub.updated_at = undoneAt;
+            if (audit.target_sub_created && curTgtSub.total_tahunan === 0) {
+              submissions.splice(tgtIdxSub, 1);
+              if (db.isRemote) deleteIds.push(curTgtSub.id);
+            } else {
+              submissions[tgtIdxSub] = curTgtSub;
+              safeTarget = Object.assign({}, curTgtSub);
+              delete safeTarget.draft_token;
+              if (db.isRemote) upsertQueue.push(curTgtSub);
+            }
+          }
+
+          if (db.isRemote) {
+            if (upsertQueue.length > 0) await db.upsertSubmissions(upsertQueue, "id");
+            for (let di = 0; di < deleteIds.length; di++) await db.deleteSubmissionById(deleteIds[di]);
+            await db.markAuditUndone(AUDIT_TABLES.move, audit.id, undoneAt);
+            dbCacheTimestamps.submissions = Date.now();
+            dbCacheTimestamps.audits = Date.now();
+          }
+          audit.undone_at = undoneAt;
+          if (!db.isRemote) {
+            saveSubmissions();
+            saveMoveAudit();
+          }
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, submission: safeSource || safeTarget, target_submission: safeTarget }));
+          return;
+        }
+
         if (audit.move_type === "department") {
           const srcIdxSub = submissions.findIndex(function (s) { return s.id === audit.submission_id; });
           const tgtIdxSub = submissions.findIndex(function (s) { return s.id === audit.target_submission_id; });
@@ -5283,6 +5461,304 @@ async function handleRequest(req, res) {
         }
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify(out.body));
+      } catch (e) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: e.message }));
+      }
+    });
+    return;
+  }
+
+  // --- API: Pindahkan semua (atau beberapa) akun beserta item kuesioner ke Departemen lain ---
+  if (url === "/api/kuesioner/move-all-department" && req.method === "POST") {
+    let body = "";
+    req.on("data", function (c) { body += c; });
+    req.on("end", async function () {
+      try {
+        const d = JSON.parse(body || "{}");
+        if (denyIfKuesionerClosed(req, res)) return;
+
+        const subIdIn = String(d.submission_id || "").trim();
+        const srcDept = String(d.source_departemen || d.departemen || "").trim();
+        const srcProyek = String(d.source_proyek || d.proyek || "").trim();
+        const targetDept = String(d.target_departemen || "").trim();
+        const targetProyek = String(d.target_proyek || srcProyek).trim();
+        const moveNote = String(d.catatan || d.reason || "").trim();
+
+        if (!targetDept || !targetProyek) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Departemen tujuan dan proyek tujuan wajib ditentukan." }));
+          return;
+        }
+        if (!DEPT_LIST.includes(targetDept)) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Departemen tujuan '" + targetDept + "' tidak terdaftar dalam master departemen." }));
+          return;
+        }
+        if (srcDept && targetDept === srcDept && (!srcProyek || targetProyek === srcProyek)) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Departemen & proyek tujuan harus berbeda dari asal." }));
+          return;
+        }
+
+        const srcSubIdx = submissions.findIndex(function (s) {
+          if (subIdIn) return s.id === subIdIn;
+          return srcDept && srcProyek && s.departemen === srcDept && s.proyek === srcProyek;
+        });
+        const sourceSub = srcSubIdx >= 0 ? JSON.parse(JSON.stringify(submissions[srcSubIdx])) : null;
+        const resolvedSrcDept = sourceSub ? sourceSub.departemen : srcDept;
+
+        const rawAccountsIn = Array.isArray(d.accounts_payload)
+          ? d.accounts_payload
+          : (sourceSub && Array.isArray(sourceSub.items) ? sourceSub.items : []);
+        const selectedAkunFilter = Array.isArray(d.selected_akuns) && d.selected_akuns.length > 0
+          ? new Set(d.selected_akuns.map(function (a) { return String(a || "").trim(); }).filter(Boolean))
+          : null;
+
+        const accountsToMove = [];
+        rawAccountsIn.forEach(function (it) {
+          if (!it || it.skipped) return;
+          const akName = String(it.akun || "").trim();
+          if (!akName) return;
+          if (selectedAkunFilter && !selectedAkunFilter.has(akName)) return;
+          let rawDetails = Array.isArray(it.detail_items) && it.detail_items.length > 0
+            ? expandDetailItemsServer(it.detail_items, akName, resolvedSrcDept || targetDept)
+            : [];
+          if (rawDetails.length === 0) {
+            rawDetails = buildSyntheticDetailsFromItem(it, akName);
+          }
+          if (rawDetails.length === 0) return;
+          accountsToMove.push({
+            akun: akName,
+            no_akun: String(it.no_akun || "").trim(),
+            tipe_akun: String(it.tipe_akun || "").trim(),
+            kategori: String(it.kategori || "").trim(),
+            rawDetails
+          });
+        });
+
+        if (accountsToMove.length === 0) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Tidak ada akun dengan item/nilai yang siap dipindahkan." }));
+          return;
+        }
+
+        const nowIso = new Date().toISOString();
+        let settingsChanged = false;
+        if (PROYEK_LIST.includes(targetProyek)) {
+          if (!Array.isArray(settings.dept_proyek_map[targetDept])) settings.dept_proyek_map[targetDept] = [];
+          if (!settings.dept_proyek_map[targetDept].includes(targetProyek)) {
+            settings.dept_proyek_map[targetDept].push(targetProyek);
+            settingsChanged = true;
+          }
+        }
+        if (!Array.isArray(settings.dept_akun_map[targetDept])) {
+          settings.dept_akun_map[targetDept] = AKUN.map(function (a) { return a.nama; });
+          settingsChanged = true;
+        }
+
+        const tgtSubIdx = submissions.findIndex(function (s) {
+          return s.departemen === targetDept && s.proyek === targetProyek;
+        });
+        const targetSubCreated = tgtSubIdx < 0;
+        let targetSub;
+        if (tgtSubIdx >= 0) {
+          targetSub = JSON.parse(JSON.stringify(submissions[tgtSubIdx]));
+        } else {
+          const targetAllowed = settings.dept_akun_map[targetDept].length > 0
+            ? settings.dept_akun_map[targetDept]
+            : AKUN.map(function (a) { return a.nama; });
+          const baseItems = targetAllowed.map(function (akName) {
+            const akMeta = AKUN.find(function (a) { return a.nama === akName; }) || {};
+            const g = resolveAccountGl(akName, targetDept);
+            return {
+              akun: akName,
+              no_akun: g.no_akun || "",
+              tipe_akun: g.tipe_akun || "",
+              kategori: akMeta.kategori || "Beban Operasional",
+              skipped: true,
+              jan: 0, feb: 0, mar: 0, apr: 0, mei: 0, jun: 0, jul: 0, ags: 0, sep: 0, okt: 0, nov: 0, des: 0,
+              total: 0,
+              detail_items: []
+            };
+          });
+          targetSub = {
+            id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+            timestamp: nowIso,
+            updated_at: nowIso,
+            departemen: targetDept,
+            proyek: targetProyek,
+            nama_pengisi: String(d.nama_pengisi || (sourceSub && sourceSub.nama_pengisi) || ("Pindahan Dept " + (resolvedSrcDept || "-"))).trim(),
+            email: String(d.email || (sourceSub && sourceSub.email) || "").trim(),
+            catatan: moveNote || ("Pindahan seluruh isian dari Dept " + (resolvedSrcDept || "-")),
+            draft_token: crypto.randomBytes(16).toString("hex"),
+            total_tahunan: 0,
+            items: baseItems
+          };
+        }
+
+        const beforeSourceItems = {};
+        const beforeTargetItems = {};
+        const mergedAccounts = [];
+        const addedAccounts = [];
+        let movedItemsCount = 0;
+        let movedTotal = 0;
+
+        accountsToMove.forEach(function (entry) {
+          const wasConfiguredInTargetDept = settings.dept_akun_map[targetDept].includes(entry.akun);
+          const regRes = registerOrEnableAccount(entry.akun, {
+            departemen: targetDept,
+            enable_all_depts: false,
+            no_akun: entry.no_akun,
+            tipe_akun: entry.tipe_akun,
+            kategori: entry.kategori
+          });
+          const canonicalAkun = regRes ? regRes.canonical : entry.akun;
+          if (regRes && regRes.changed) settingsChanged = true;
+          if (!settings.dept_akun_map[targetDept].includes(canonicalAkun)) {
+            settings.dept_akun_map[targetDept].push(canonicalAkun);
+            settingsChanged = true;
+          }
+
+          const tgtGl = resolveAccountGl(canonicalAkun, targetDept);
+          const movedDetails = entry.rawDetails.map(function (di) {
+            const clone = enrichDetailItemGl(Object.assign({}, di), canonicalAkun, { departemen: targetDept, forceDeptRule: true });
+            const tag = getAssetIdentity(canonicalAkun, clone.harga);
+            if (tag) clone.asset_type = tag;
+            else delete clone.asset_type;
+            return clone;
+          });
+          movedItemsCount += movedDetails.length;
+          movedTotal += movedDetails.reduce(function (sum, di) {
+            const t = toNum(di.total) || (toNum(di.qty) * toNum(di.harga));
+            return sum + (di.bulan === "setiap_bulan" ? t * 12 : t);
+          }, 0);
+
+          let tgtItemIdx = (targetSub.items || []).findIndex(function (it) { return it.akun === canonicalAkun; });
+          if (beforeTargetItems[canonicalAkun] === undefined) {
+            beforeTargetItems[canonicalAkun] = tgtItemIdx >= 0 ? JSON.parse(JSON.stringify(targetSub.items[tgtItemIdx])) : null;
+          }
+          if (tgtItemIdx < 0) {
+            const targetMeta = AKUN.find(function (a) { return a.nama === canonicalAkun; });
+            targetSub.items.push({
+              akun: canonicalAkun,
+              no_akun: tgtGl.no_akun || "",
+              tipe_akun: tgtGl.tipe_akun || "",
+              kategori: targetMeta ? targetMeta.kategori : (entry.kategori || "Beban Operasional"),
+              skipped: false,
+              jan: 0, feb: 0, mar: 0, apr: 0, mei: 0, jun: 0, jul: 0, ags: 0, sep: 0, okt: 0, nov: 0, des: 0,
+              total: 0,
+              detail_items: []
+            });
+            tgtItemIdx = targetSub.items.length - 1;
+          }
+
+          const targetItemObj = targetSub.items[tgtItemIdx];
+          targetItemObj.skipped = false;
+          targetItemObj.no_akun = tgtGl.no_akun || targetItemObj.no_akun || "";
+          targetItemObj.tipe_akun = tgtGl.tipe_akun || targetItemObj.tipe_akun || "";
+          if (!Array.isArray(targetItemObj.detail_items)) targetItemObj.detail_items = [];
+          targetItemObj.detail_items = targetItemObj.detail_items.concat(movedDetails);
+          recomputeItemMonthly(targetItemObj);
+
+          if (wasConfiguredInTargetDept) {
+            if (!mergedAccounts.includes(canonicalAkun)) mergedAccounts.push(canonicalAkun);
+          } else {
+            if (!addedAccounts.includes(canonicalAkun)) addedAccounts.push(canonicalAkun);
+          }
+
+          if (sourceSub && Array.isArray(sourceSub.items)) {
+            const sIdx = sourceSub.items.findIndex(function (it) { return it.akun === entry.akun || it.akun === canonicalAkun; });
+            if (sIdx >= 0) {
+              const sItem = sourceSub.items[sIdx];
+              if (!beforeSourceItems[sItem.akun]) {
+                beforeSourceItems[sItem.akun] = JSON.parse(JSON.stringify(sItem));
+              }
+              sItem.detail_items = [];
+              sItem.skipped = true;
+              MONTH_KEYS.forEach(function (k) { sItem[k] = 0; });
+              sItem.total = 0;
+            }
+          }
+        });
+
+        targetSub.total_tahunan = (targetSub.items || []).reduce(function (s, it) { return s + (it.skipped ? 0 : toNum(it.total)); }, 0);
+        targetSub.updated_at = nowIso;
+        if (ensureBudgetIdsOnSubmission(targetSub).settingsChanged) settingsChanged = true;
+
+        if (sourceSub) {
+          sourceSub.total_tahunan = (sourceSub.items || []).reduce(function (s, it) { return s + (it.skipped ? 0 : toNum(it.total)); }, 0);
+          sourceSub.updated_at = nowIso;
+          if (ensureBudgetIdsOnSubmission(sourceSub).settingsChanged) settingsChanged = true;
+        }
+        if (settingsChanged) await saveSettings();
+
+        const audit = {
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+          created_at: nowIso,
+          undone_at: null,
+          move_type: "department_all",
+          submission_id: sourceSub ? sourceSub.id : targetSub.id,
+          target_submission_id: targetSub.id,
+          target_sub_created: targetSubCreated,
+          departemen: resolvedSrcDept || targetDept,
+          source_departemen: resolvedSrcDept || "-",
+          target_departemen: targetDept,
+          proyek: srcProyek || targetProyek,
+          target_proyek: targetProyek,
+          source_akun: `${accountsToMove.length} Akun`,
+          target_akun: `${accountsToMove.length} Akun (Merge: ${mergedAccounts.length}, Baru: ${addedAccounts.length})`,
+          moved_count: movedItemsCount,
+          moved_total: movedTotal,
+          before_source_items: beforeSourceItems,
+          before_target_items: beforeTargetItems
+        };
+
+        const toUpsert = [];
+        if (sourceSub && srcSubIdx >= 0) {
+          submissions[srcSubIdx] = sourceSub;
+          toUpsert.push(sourceSub);
+        }
+        if (tgtSubIdx >= 0) submissions[tgtSubIdx] = targetSub;
+        else submissions.push(targetSub);
+        toUpsert.push(targetSub);
+
+        if (db.isRemote) {
+          await db.upsertSubmissions(toUpsert, "id");
+          await db.insertAudit(AUDIT_TABLES.move, audit);
+          dbCacheTimestamps.submissions = Date.now();
+          dbCacheTimestamps.audits = Date.now();
+        }
+        moveAudit.unshift(audit);
+        if (!db.isRemote) {
+          saveSubmissions();
+          saveMoveAudit();
+        }
+
+        const safeSource = sourceSub ? Object.assign({}, sourceSub) : null;
+        if (safeSource) delete safeSource.draft_token;
+        const safeTarget = Object.assign({}, targetSub);
+        delete safeTarget.draft_token;
+
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({
+          ok: true,
+          audit_id: audit.id,
+          moved_accounts_count: accountsToMove.length,
+          merged_accounts_count: mergedAccounts.length,
+          added_accounts_count: addedAccounts.length,
+          merged_accounts: mergedAccounts,
+          added_accounts: addedAccounts,
+          moved_count: movedItemsCount,
+          moved_total: movedTotal,
+          source_departemen: resolvedSrcDept || "-",
+          target_departemen: targetDept,
+          target_proyek: targetProyek,
+          dept_akun_map: settings.dept_akun_map,
+          dept_proyek_map: settings.dept_proyek_map,
+          source_submission: safeSource,
+          target_submission: safeTarget
+        }));
       } catch (e) {
         res.writeHead(500, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: e.message }));
@@ -6232,8 +6708,9 @@ async function handleRequest(req, res) {
         }
         const gl = resolveAccountGl(it.akun, s.departemen);
         const effItemTipe = getDeptSpecificTipeAkun(it.akun, s.departemen, String(it.tipe_akun || gl.tipe_akun || "").trim());
+        const effSummaryDept = resolveEffectiveDeptServer(s.departemen, true) || s.departemen;
         purchaseGrandTotal += it.total;
-        byDept[s.departemen] = (byDept[s.departemen] || 0) + it.total;
+        byDept[effSummaryDept] = (byDept[effSummaryDept] || 0) + it.total;
         if (s.proyek) byProyek[s.proyek] = (byProyek[s.proyek] || 0) + it.total;
         if (!byAkun[it.akun]) {
           byAkun[it.akun] = { nama: it.akun, kategori: it.kategori || "Lainnya", no_akun: it.no_akun || gl.no_akun || "", tipe_akun: effItemTipe, _tipeSet: [], monthly: MONTH_KEYS.map(function () { return 0; }), total: 0, count: 0, detail_items: [] };
@@ -6416,10 +6893,35 @@ async function handleRequest(req, res) {
     try {
       const query = new URL(req.url, "http://localhost").searchParams;
       const filterDept = String(query.get("dept") || "").trim();
+      const rawDeptsParam = String(query.get("depts") || "").trim();
       const filterProyek = String(query.get("proyek") || "").trim();
+      const mergeSameDept = query.get("merge_dept") !== "0";
+
+      let selectedDeptsList = [];
+      if (rawDeptsParam) {
+        try {
+          const parsed = JSON.parse(rawDeptsParam);
+          if (Array.isArray(parsed)) {
+            selectedDeptsList = parsed.map(function (x) { return String(x || "").trim(); }).filter(Boolean);
+          }
+        } catch (_e) {
+          selectedDeptsList = rawDeptsParam.split(",").map(function (x) { return String(x || "").trim(); }).filter(Boolean);
+        }
+      }
 
       const filteredSubs = submissions.filter(function (s) {
-        const okDept = !filterDept || s.departemen === filterDept;
+        const rawD = String(s.departemen || "").trim();
+        const effD = resolveEffectiveDeptServer(rawD, true);
+        let okDept = true;
+        if (selectedDeptsList.length > 0) {
+          okDept = selectedDeptsList.some(function (d) {
+            const dLow = d.toLowerCase();
+            return rawD.toLowerCase() === dLow || (mergeSameDept && effD.toLowerCase() === dLow);
+          });
+        } else if (filterDept) {
+          const fLow = filterDept.toLowerCase();
+          okDept = rawD === filterDept || rawD.toLowerCase() === fLow || (mergeSameDept && effD.toLowerCase() === fLow);
+        }
         const okProyek = !filterProyek || (s.proyek || "") === filterProyek;
         return okDept && okProyek;
       });
@@ -6435,13 +6937,16 @@ async function handleRequest(req, res) {
       const flatPrRows = [];
 
       filteredSubs.forEach(function (s) {
+        const exportDeptName = mergeSameDept
+          ? (resolveEffectiveDeptServer(s.departemen, true) || s.departemen || "-")
+          : (s.departemen || "-");
         (s.items || []).forEach(function (it) {
           if (it.skipped) return;
           const glDefault = resolveAccountGl(it.akun, s.departemen);
           const itemEffTipe = getDeptSpecificTipeAkun(it.akun, s.departemen, String(it.tipe_akun || glDefault.tipe_akun || "").trim());
           const itemTotal = toNum(it.total);
           purchaseGrandTotal += itemTotal;
-          byDept[s.departemen] = (byDept[s.departemen] || 0) + itemTotal;
+          byDept[exportDeptName] = (byDept[exportDeptName] || 0) + itemTotal;
           if (s.proyek) byProyek[s.proyek] = (byProyek[s.proyek] || 0) + itemTotal;
           if (!byAkun[it.akun]) {
             byAkun[it.akun] = { nama: it.akun, no_akun: it.no_akun || glDefault.no_akun || "", tipe_akun: itemEffTipe, _tipeSet: [], kategori: it.kategori || "Lainnya", monthly: MONTH_KEYS.map(function () { return 0; }), total: 0, count: 0, itemRows: [] };
@@ -6466,7 +6971,7 @@ async function handleRequest(req, res) {
 
             const rowObj = {
               budget_id: String(di.budget_id || "-").trim() || "-",
-              departemen: s.departemen || "-",
+              departemen: exportDeptName,
               monthNum: monthNum,
               no_akun: String(di.no_akun || it.no_akun || glDefault.no_akun || "").trim(),
               no_sumber: String(di.no_sumber || "").trim(),
@@ -7530,10 +8035,12 @@ async function handleRequest(req, res) {
         summaryByAkun[akunName].total += itemTotal;
 
         const details = Array.isArray(it.detail_items) ? it.detail_items : [];
+        const accLiniTag = normalizeCompareLiniTagServer(it.compare_lini);
         if (details.length > 0) {
           details.forEach(function (di) {
             const rawBulan = di.bulan || "jan";
             const diTipe = getDeptSpecificTipeAkun(akunName, subDept, String(di.tipe_akun || effItemTipe || glDef.tipe_akun || "").trim());
+            const diLiniTag = normalizeCompareLiniTagServer(di.compare_lini) || accLiniTag;
             prefilledRows.push({
               budget_id: di.budget_id || "",
               departemen: subDept,
@@ -7550,7 +8057,8 @@ async function handleRequest(req, res) {
               bulan: rawBulan === "setiap_bulan" ? "setiap_bulan" : (getMonthNumberStr(rawBulan) || rawBulan),
               qty: toNum(di.qty),
               satuan: di.satuan || "UNIT",
-              harga: toNum(di.harga)
+              harga: toNum(di.harga),
+              compare_lini: diLiniTag
             });
           });
         } else {
@@ -7571,7 +8079,8 @@ async function handleRequest(req, res) {
                 bulan: String(mIdx + 1).padStart(2, "0"),
                 qty: 1,
                 satuan: "PAKET",
-                harga: mv
+                harga: mv,
+                compare_lini: accLiniTag
               });
             }
           });
@@ -7640,7 +8149,8 @@ async function handleRequest(req, res) {
       { header: "Qty", key: "qty", width: 10 },
       { header: "Satuan", key: "satuan", width: 12 },
       { header: "Harga Satuan (Rp)", key: "harga", width: 18 },
-      { header: "Estimasi Total/Tahun (Rp)", key: "total", width: 24 }
+      { header: "Estimasi Total/Tahun (Rp)", key: "total", width: 24 },
+      { header: "Penanda Compare (LV/MANPOWER)", key: "compare_lini", width: 28 }
     ];
     const colLet = function (colNum) { return String.fromCharCode(64 + colNum); };
     const akunRefRange = "'Daftar Akun'!$A$2:$A$" + Math.max(2, akunList.length + 1);
@@ -7709,6 +8219,7 @@ async function handleRequest(req, res) {
       const idxSat = 13 + cOff;
       const idxHarga = 14 + cOff;
       const idxTotal = 15 + cOff;
+      const idxCompareLini = 16 + cOff;
 
       const letAkun = colLet(idxAkun);
       const letSkip = colLet(idxSkip);
@@ -7734,6 +8245,19 @@ async function handleRequest(req, res) {
         const tipeAkunResolved = defaultAkun && rowDept
           ? getDeptSpecificTipeAkun(defaultAkun, rowDept, String(rd.tipe_akun || glDef.tipe_akun || ""))
           : String(rd.tipe_akun || glDef.tipe_akun || "");
+        const explicitLini = normalizeCompareLiniTagServer(rd.compare_lini);
+        const autoInferredLini = (skipVal === "YA" || (!defaultAkun && !rd.nama))
+          ? ""
+          : (explicitLini || inferDefaultCompareLiniServer(defaultAkun, rowDept, rd.nama || ""));
+        const compareLiniFormula =
+          'IF(OR(' + letSkip + rowNum + '="YA",AND(' + letAkun + rowNum + '="",' + letNama + rowNum + '="")),"",' +
+          'IF(LOWER(' + letAkun + rowNum + ')="biaya sewa kendaraan","LV",' +
+          'IF(OR(ISNUMBER(SEARCH("gaji",' + letAkun + rowNum + '&" "&' + letNama + rowNum + ')),' +
+          'ISNUMBER(SEARCH("salary",' + letAkun + rowNum + '&" "&' + letNama + rowNum + ')),' +
+          'ISNUMBER(SEARCH("upah",' + letAkun + rowNum + '&" "&' + letNama + rowNum + ')),' +
+          'ISNUMBER(SEARCH("manpower",' + letAkun + rowNum + '&" "&' + letNama + rowNum + ')),' +
+          'ISNUMBER(SEARCH("man power",' + letAkun + rowNum + '&" "&' + letNama + rowNum + ')),' +
+          'ISNUMBER(SEARCH("payroll",' + letAkun + rowNum + '&" "&' + letNama + rowNum + '))),"MANPOWER","UMUM")))';
 
         const r = wsInput.getRow(rowNum);
         r.getCell(idxBudgetId).value = rd.budget_id ? String(rd.budget_id) : "";
@@ -7773,12 +8297,16 @@ async function handleRequest(req, res) {
           formula: 'IF(OR(' + letSkip + rowNum + '="YA",' + letNama + rowNum + '=""),0,IF(' + letBulan + rowNum + '="setiap_bulan",' + letQty + rowNum + '*' + letHarga + rowNum + '*12,' + letQty + rowNum + '*' + letHarga + rowNum + '))',
           result: estTotal
         };
+        r.getCell(idxCompareLini).value = explicitLini
+          ? explicitLini
+          : { formula: compareLiniFormula, result: autoInferredLini };
 
         r.getCell(idxQty).numFmt = "#,##0";
         r.getCell(idxHarga).numFmt = "#,##0";
         r.getCell(idxTotal).numFmt = "#,##0";
         r.getCell(idxAsset).alignment = { vertical: "middle", horizontal: "center" };
         r.getCell(idxSkip).alignment = { vertical: "middle", horizontal: "center" };
+        r.getCell(idxCompareLini).alignment = { vertical: "middle", horizontal: "center" };
         r.getCell(idxTotal).fill = subFill;
         r.height = 20;
         r.eachCell(function (c) { c.border = thinBorder; });
@@ -7787,6 +8315,7 @@ async function handleRequest(req, res) {
         r.getCell(idxTipe).dataValidation = { type: "list", allowBlank: true, formulae: ['"Harga Pokok Penjualan,Beban,Beban lain-lain,Pendapatan lain"'] };
         r.getCell(idxSkip).dataValidation = { type: "list", allowBlank: true, formulae: ['"TIDAK,YA"'] };
         r.getCell(idxBulan).dataValidation = { type: "list", allowBlank: true, formulae: ['"setiap_bulan,01,02,03,04,05,06,07,08,09,10,11,12"'] };
+        r.getCell(idxCompareLini).dataValidation = { type: "list", allowBlank: true, showErrorMessage: false, formulae: ['"LV,MANPOWER,UMUM"'] };
       });
     }
 
@@ -7929,6 +8458,7 @@ async function handleRequest(req, res) {
       [gIdx++, "Identitas Asset (Otomatis)", "Terisi otomatis khusus untuk Biaya Peralatan Kerja & Biaya Perlengkapan Kantor: Harga Satuan >= Rp " + Math.round(assetThreshold).toLocaleString("id-ID") + " = Asset, < = Non Asset."],
       [gIdx++, "Skip (YA/TIDAK)", "Isi 'TIDAK' jika akun digunakan (wajib isi Nama Item), atau isi 'YA' jika akun tidak digunakan. Baris dengan Nama Item & Nama Akun kosong tidak akan diimpor."],
       [gIdx++, "Bulan (Angka 01 s/d 12)", "Pilih 'setiap_bulan' (dikali 12 bulan otomatis) atau angka bulan 01..12 (01=Jan, 02=Feb, ..., 12=Des)."],
+      [gIdx++, "Penanda Compare (LV/MANPOWER)", "Kolom paling akhir terisi rumus identifikasi otomatis: 'LV' untuk Biaya Sewa Kendaraan, 'MANPOWER' untuk Gaji / HR Salary, dan 'UMUM' untuk biaya operasional (AC Part / Electrical). Anda juga dapat memilih/mengetik manual 'LV', 'MANPOWER', atau 'UMUM' agar otomatis ditandai saat Import Excel."],
       [gIdx++, "Import Ulang (Round-Trip)", "File hasil export ini mengikuti format Template Impor Kuesioner, sehingga siap diedit lalu diimpor kembali melalui menu Kuesioner -> Import dari Excel."]
     );
     guideRows.forEach(function (gr) {
@@ -8395,6 +8925,18 @@ async function handleRequest(req, res) {
           const colQty = findCol(["qty", "jumlah"], isModernTemplate ? modernBaseSkip + 4 : 6 + colShift);
           const colSatuan = findCol(["satuan"], isModernTemplate ? modernBaseSkip + 5 : 7 + colShift);
           const colHarga = findCol(["harga satuan (rp)", "estimasi harga satuan (rp)", "harga satuan"], isModernTemplate ? modernBaseSkip + 6 : 8 + colShift);
+          const colCompareLini = findCol([
+            "penanda compare (lv/manpower)",
+            "kategori compare (lv/manpower)",
+            "budget compare (lv/manpower)",
+            "penanda compare",
+            "kategori compare",
+            "compare lini",
+            "compare_lini",
+            "lini compare",
+            "lv/manpower",
+            "budget lv/manpower"
+          ], 0);
 
           // Jika user membuat multi-sheet per nama proyek tanpa kolom Proyek, kenali nama sheet sebagai nama proyek
           const isGenericSheetName = wsNameLow === "input budget 2027" || wsNameLow === "rekap kebutuhan item" || /^sheet\d+$/i.test(wsNameTrim);
@@ -8451,6 +8993,7 @@ async function handleRequest(req, res) {
             const qty = toNum(cellVal(colQty));
             const satuan = String(cellVal(colSatuan) || "").trim();
             const harga = toNum(cellVal(colHarga));
+            const rawCompareLini = colCompareLini ? String(cellVal(colCompareLini) || "").trim() : "";
 
             if (!rawAkun && !namaItem) return;
             let canonicalAkun = allowedMap.get(rawAkun.toLocaleLowerCase("id-ID"));
@@ -8501,6 +9044,17 @@ async function handleRequest(req, res) {
               warnings.push(rowPrefix + "Baris " + rowNumber + ": Bulan '" + rawBulan + "' tidak dikenal, diset ke 'setiap_bulan'.");
             }
 
+            const explicitExcelLini = normalizeCompareLiniTagServer(rawCompareLini);
+            const inferredAutoLini = inferDefaultCompareLiniServer(canonicalAkun, rawDept || departemen, namaItem);
+            let resolvedImportLini = "";
+            if (explicitExcelLini === "LV" || explicitExcelLini === "MANPOWER") {
+              resolvedImportLini = explicitExcelLini;
+            } else if (explicitExcelLini === "UMUM" && inferredAutoLini !== "UMUM") {
+              resolvedImportLini = "UMUM";
+            } else if (!explicitExcelLini && (inferredAutoLini === "LV" || inferredAutoLini === "MANPOWER")) {
+              resolvedImportLini = inferredAutoLini;
+            }
+
             const builtDetail = enrichDetailItemGl({
               budget_id: (budgetIdRaw && budgetIdRaw !== "-") ? budgetIdRaw : "",
               no_sumber: (noSumberRaw && noSumberRaw !== "-") ? noSumberRaw : "",
@@ -8510,6 +9064,7 @@ async function handleRequest(req, res) {
               tipe_pihak: tipePihakRaw === "-" ? "" : tipePihakRaw,
               no_akun: noAkunRaw === "-" ? "" : noAkunRaw,
               tipe_akun: tipeAkunRaw === "-" ? "" : tipeAkunRaw,
+              compare_lini: resolvedImportLini || undefined,
               bulan: bulan,
               qty: qty,
               satuan: satuan || "UNIT",

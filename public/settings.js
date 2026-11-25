@@ -50,8 +50,11 @@ let settings = {
   dept_proyek_map: {},
   dept_akun_map: {},
   active_combinations: [],
-  forecast_site_map: {}
+  forecast_site_map: {},
+  dept_alias_map: {}
 };
+let selectedMergeDepts = new Set();
+let editingDeptMergeOldTarget = "";
 let forecastSitesMeta = [];
 let forecastSourceFileLabel = "-";
 
@@ -65,11 +68,13 @@ Promise.all([
   .then(([d, akun, security, fcSites])=>{
     settings = d;
     if(!settings.forecast_site_map || typeof settings.forecast_site_map !== "object") settings.forecast_site_map = {};
+    if(!settings.dept_alias_map || typeof settings.dept_alias_map !== "object") settings.dept_alias_map = {};
     forecastSitesMeta = Array.isArray(fcSites && fcSites.sites) ? fcSites.sites : [];
     forecastSourceFileLabel = (fcSites && fcSites.source_file) || "-";
     syncAccountStateFromList(akun);
     securityEnabled = !!security.password_enabled;
     renderMapping();
+    renderDeptMergeControls();
     renderSiteMapping();
     renderMasterAkunList();
     renderAktif();
@@ -102,10 +107,12 @@ async function reloadSettingsUI(){
   ]);
   settings = d;
   if(!settings.forecast_site_map || typeof settings.forecast_site_map !== "object") settings.forecast_site_map = {};
+  if(!settings.dept_alias_map || typeof settings.dept_alias_map !== "object") settings.dept_alias_map = {};
   if(Array.isArray(fcSites && fcSites.sites)) forecastSitesMeta = fcSites.sites;
   if(fcSites && fcSites.source_file) forecastSourceFileLabel = fcSites.source_file;
   syncAccountStateFromList(akun);
   renderMapping();
+  renderDeptMergeControls();
   renderSiteMapping();
   renderMasterAkunList();
   renderAktif();
@@ -308,6 +315,206 @@ async function hapusDepartemen(nama){
     await reloadSettingsUI();
   }catch(err){
     alert(err.message || "Gagal menghapus departemen");
+  }
+}
+
+function getDeptAliasGroups(){
+  const aliasMap = (settings && settings.dept_alias_map && typeof settings.dept_alias_map === "object")
+    ? settings.dept_alias_map
+    : {};
+  const byTarget = new Map();
+  Object.keys(aliasMap).forEach(rawDept => {
+    const target = String(aliasMap[rawDept] || "").trim();
+    if(!target) return;
+    if(!byTarget.has(target)) byTarget.set(target, []);
+    if(!byTarget.get(target).includes(rawDept)) byTarget.get(target).push(rawDept);
+  });
+  // Pastikan jika target sendiri adalah nama departemen di master dan belum masuk ke array anggota, ikut ditampilkan
+  byTarget.forEach((members, target) => {
+    if((settings.departemen || []).includes(target) && !members.includes(target)){
+      members.unshift(target);
+    }
+  });
+  return Array.from(byTarget.entries()).map(([target, members]) => ({ target, members }));
+}
+
+function renderDeptMergeControls(){
+  const wrap = document.getElementById("wrapDeptMergeCheckboxes");
+  const countEl = document.getElementById("deptMergeCheckedCount");
+  const badgeEl = document.getElementById("deptMergeSummaryBadge");
+  const listEl = document.getElementById("listActiveDeptMergeGroups");
+  const allDepts = Array.isArray(settings.departemen) ? settings.departemen : [];
+  const aliasMap = (settings.dept_alias_map && typeof settings.dept_alias_map === "object") ? settings.dept_alias_map : {};
+
+  // Bersihkan pilihan yang sudah tidak ada di daftar departemen
+  Array.from(selectedMergeDepts).forEach(d => {
+    if(!allDepts.includes(d)) selectedMergeDepts.delete(d);
+  });
+  if(countEl) countEl.textContent = String(selectedMergeDepts.size);
+
+  const groups = getDeptAliasGroups();
+  if(badgeEl){
+    badgeEl.textContent = groups.length > 0
+      ? `${groups.length} gabungan aktif (${Object.keys(aliasMap).length} dept)`
+      : "Belum ada gabungan";
+  }
+
+  if(wrap){
+    wrap.innerHTML = allDepts.map(d => {
+      const isChecked = selectedMergeDepts.has(d);
+      const currentTarget = aliasMap[d] || "";
+      const mappedPill = currentTarget
+        ? `<span class="badge-count-pill" style="background:#dbeafe;color:#1e40af;font-size:.69rem;" title="Saat ini digabung ke '${escapeHtml(currentTarget)}'">&rarr; ${escapeHtml(currentTarget)}</span>`
+        : "";
+      return `
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 10px;border:1px solid ${isChecked ? "#2563eb" : "#cbd5e1"};border-radius:8px;background:${isChecked ? "#eff6ff" : "#ffffff"};cursor:pointer;font-size:.82rem;font-weight:${isChecked ? "700" : "500"};margin:0;text-transform:none;letter-spacing:0;">
+          <span style="display:flex;align-items:center;gap:7px;min-width:0;">
+            <input type="checkbox" class="dept-merge-chk" data-dept="${escapeHtml(d)}" ${isChecked ? "checked" : ""} style="width:auto;margin:0;">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(d)}</span>
+          </span>
+          ${mappedPill}
+        </label>
+      `;
+    }).join("");
+    wrap.querySelectorAll(".dept-merge-chk").forEach(cb => {
+      cb.addEventListener("change", () => {
+        const d = cb.getAttribute("data-dept");
+        if(!d) return;
+        if(cb.checked) selectedMergeDepts.add(d);
+        else selectedMergeDepts.delete(d);
+        const targetInp = document.getElementById("inputDeptMergeTargetName");
+        if(targetInp && !String(targetInp.value || "").trim() && selectedMergeDepts.size === 1){
+          targetInp.value = d;
+        }
+        renderDeptMergeControls();
+      });
+    });
+  }
+
+  if(listEl){
+    if(groups.length === 0){
+      listEl.innerHTML = `<div class="muted" style="padding:10px 12px;border:1px dashed #cbd5e1;border-radius:8px;font-size:.83rem;">Belum ada departemen yang digabungkan. Centang departemen di atas (misal: <b>GA</b>, <b>GA-BUILDING</b>, <b>GA-EXPEDITOR</b>) lalu isi nama gabungan (misal: <b>GA</b>) dan klik Simpan.</div>`;
+    } else {
+      listEl.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;">` + groups.map(g => {
+        const encTarget = encodeURIComponent(g.target);
+        const membersBadges = g.members.map(m => `<span class="badge badge-akun" style="font-size:.76rem;">${escapeHtml(m)}</span>`).join(" + ");
+        return `
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;background:#f0fdf4;border:1px solid #86efac;border-radius:10px;">
+            <div style="font-size:.85rem;">
+              <span style="color:#166534;font-weight:800;">🏢 Nama Tampil di Grafik, Resume &amp; Ringkasan: <code style="font-size:.92rem;background:#dcfce7;padding:2px 8px;border-radius:6px;color:#14532d;">${escapeHtml(g.target)}</code></span>
+              <div style="margin-top:5px;color:#334155;font-size:.81rem;">Menggabungkan <b>${g.members.length} departemen</b> Kuesioner: ${membersBadges}</div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button type="button" class="btn btn-outline btn-xs" onclick="editGrupDepartemenSama(decodeURIComponent('${encTarget}'))">✏️ Edit Ceklis / Nama</button>
+              <button type="button" class="btn btn-danger btn-xs" onclick="hapusGrupDepartemenSama(decodeURIComponent('${encTarget}'))">🗑️ Pisahkan Kembali</button>
+            </div>
+          </div>
+        `;
+      }).join("") + `</div>`;
+    }
+  }
+}
+
+function pilihPresetDepartemenGA(){
+  const allDepts = Array.isArray(settings.departemen) ? settings.departemen : [];
+  selectedMergeDepts.clear();
+  allDepts.forEach(d => {
+    const up = String(d || "").trim().toUpperCase();
+    if(up === "GA" || up.startsWith("GA-") || up.startsWith("GA ")){
+      selectedMergeDepts.add(d);
+    }
+  });
+  const inp = document.getElementById("inputDeptMergeTargetName");
+  if(inp && !String(inp.value || "").trim()) inp.value = "GA";
+  renderDeptMergeControls();
+}
+
+function resetPilihanGrupDepartemen(){
+  selectedMergeDepts.clear();
+  editingDeptMergeOldTarget = "";
+  const inp = document.getElementById("inputDeptMergeTargetName");
+  if(inp) inp.value = "";
+  renderDeptMergeControls();
+}
+
+function editGrupDepartemenSama(targetName){
+  const groups = getDeptAliasGroups();
+  const found = groups.find(g => g.target.toLowerCase() === String(targetName || "").trim().toLowerCase());
+  if(!found) return;
+  editingDeptMergeOldTarget = found.target;
+  selectedMergeDepts = new Set(found.members);
+  const inp = document.getElementById("inputDeptMergeTargetName");
+  if(inp){
+    inp.value = found.target;
+    inp.focus();
+  }
+  renderDeptMergeControls();
+}
+
+async function simpanGrupDepartemenSama(){
+  const msgEl = document.getElementById("msgDeptMerge");
+  const inp = document.getElementById("inputDeptMergeTargetName");
+  const targetName = String((inp && inp.value) || "").replace(/\s+/g, " ").trim();
+  const picked = Array.from(selectedMergeDepts);
+  if(picked.length < 2){
+    showMsg(msgEl, "Centang minimal 2 departemen yang ingin digabungkan sebagai departemen yang sama (contoh: GA, GA-BUILDING, GA-EXPEDITOR).", "err");
+    return;
+  }
+  if(!targetName){
+    showMsg(msgEl, "Masukkan Nama Departemen Gabungan terlebih dahulu (contoh: GA).", "err");
+    if(inp) inp.focus();
+    return;
+  }
+  const nextMap = Object.assign({}, (settings.dept_alias_map && typeof settings.dept_alias_map === "object") ? settings.dept_alias_map : {});
+  const oldLow = String(editingDeptMergeOldTarget || "").trim().toLowerCase();
+  const newLow = targetName.toLowerCase();
+  Object.keys(nextMap).forEach(k => {
+    const vLow = String(nextMap[k] || "").trim().toLowerCase();
+    if((oldLow && vLow === oldLow) || vLow === newLow){
+      delete nextMap[k];
+    }
+  });
+  picked.forEach(d => { nextMap[d] = targetName; });
+  try{
+    const res = await fetchMutateWithAuth("/api/settings/dept-alias-map", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dept_alias_map: nextMap })
+    });
+    settings.dept_alias_map = (res && res.dept_alias_map) || nextMap;
+    selectedMergeDepts.clear();
+    editingDeptMergeOldTarget = "";
+    if(inp) inp.value = "";
+    renderDeptMergeControls();
+    broadcastSettingsSync("dept-alias-map");
+    showMsg(msgEl, `✅ ${picked.length} departemen (${picked.join(", ")}) berhasil digabung menjadi '${targetName}' untuk Grafik, Resume & Ringkasan!`, "ok");
+  }catch(err){
+    showMsg(msgEl, "❌ " + (err.message || "Gagal menyimpan penggabungan departemen."), "err");
+  }
+}
+
+async function hapusGrupDepartemenSama(targetName){
+  const tLow = String(targetName || "").trim().toLowerCase();
+  if(!tLow) return;
+  const msgEl = document.getElementById("msgDeptMerge");
+  const nextMap = Object.assign({}, (settings.dept_alias_map && typeof settings.dept_alias_map === "object") ? settings.dept_alias_map : {});
+  Object.keys(nextMap).forEach(k => {
+    if(String(nextMap[k] || "").trim().toLowerCase() === tLow){
+      delete nextMap[k];
+    }
+  });
+  try{
+    const res = await fetchMutateWithAuth("/api/settings/dept-alias-map", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dept_alias_map: nextMap })
+    });
+    settings.dept_alias_map = (res && res.dept_alias_map) || nextMap;
+    renderDeptMergeControls();
+    broadcastSettingsSync("dept-alias-map");
+    showMsg(msgEl, `✅ Penggabungan departemen '${targetName}' telah dipisahkan kembali.`, "ok");
+  }catch(err){
+    showMsg(msgEl, "❌ " + (err.message || "Gagal menghapus penggabungan departemen."), "err");
   }
 }
 

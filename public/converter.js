@@ -2739,7 +2739,8 @@
       { header: "Qty", key: "qty", width: 12 },
       { header: "Satuan", key: "satuan", width: 12 },
       { header: "Harga Satuan (Rp)", key: "harga", width: 18 },
-      { header: "Estimasi Total/Tahun (Rp)", key: "total_tahun", width: 24 }
+      { header: "Estimasi Total/Tahun (Rp)", key: "total_tahun", width: 24 },
+      { header: "Penanda Compare (LV/MANPOWER)", key: "compare_lini", width: 28 }
     ];
     wsInput.columns = columns;
 
@@ -2817,6 +2818,12 @@
         total_tahun: {
           formula: `IF(OR(H${rNum}="YA",I${rNum}=""),0,IF(K${rNum}="setiap_bulan",L${rNum}*N${rNum}*12,L${rNum}*N${rNum}))`,
           result: totalNum
+        },
+        compare_lini: {
+          formula: `IF(OR(H${rNum}="YA",AND(C${rNum}="",I${rNum}="")),"",IF(LOWER(C${rNum})="biaya sewa kendaraan","LV",IF(OR(ISNUMBER(SEARCH("gaji",C${rNum}&" "&I${rNum})),ISNUMBER(SEARCH("salary",C${rNum}&" "&I${rNum})),ISNUMBER(SEARCH("upah",C${rNum}&" "&I${rNum})),ISNUMBER(SEARCH("manpower",C${rNum}&" "&I${rNum})),ISNUMBER(SEARCH("man power",C${rNum}&" "&I${rNum})),ISNUMBER(SEARCH("payroll",C${rNum}&" "&I${rNum}))),"MANPOWER","UMUM")))`,
+          result: String(item.akun || "").trim().toLowerCase() === "biaya sewa kendaraan"
+            ? "LV"
+            : (/(\bgaji\b|\bsalary\b|\bupah\b|\bpayroll\b|\bman\s*power\b|\bmanpower\b)/i.test(`${item.akun || ""} ${item.nama_item || ""}`) ? "MANPOWER" : "UMUM")
         }
       });
 

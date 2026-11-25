@@ -45,15 +45,15 @@
 
     <div class="filter-bar" style="margin-top:14px;">
       <label for="fPurSearch">Cari</label>
-      <input type="search" id="fPurSearch" placeholder="Cari barang, pemasok, akun, dept, catatan..." style="min-width:220px;" oninput="renderPurchasingTable()">
+      <input type="search" id="fPurSearch" placeholder="Cari barang, pemasok, akun, dept, catatan..." style="min-width:220px;" oninput="onPurchasingSearchInput()">
       <label for="fPurDept">Departemen</label>
-      <select id="fPurDept" onchange="renderPurchasingTable()"><option value="">Semua</option></select>
+      <select id="fPurDept" onchange="onPurchasingFilterChange()"><option value="">Semua</option></select>
       <label for="fPurProyek">Proyek</label>
-      <select id="fPurProyek" onchange="renderPurchasingTable()"><option value="">Semua</option></select>
+      <select id="fPurProyek" onchange="onPurchasingFilterChange()"><option value="">Semua</option></select>
       <label for="fPurAkun">Nama Akun</label>
-      <select id="fPurAkun" onchange="renderPurchasingTable()"><option value="">Semua Akun</option></select>
+      <select id="fPurAkun" onchange="onPurchasingFilterChange()"><option value="">Semua Akun</option></select>
       <label for="fPurStatus">Status / Kelengkapan</label>
-      <select id="fPurStatus" onchange="renderPurchasingTable()">
+      <select id="fPurStatus" onchange="onPurchasingFilterChange()">
         <option value="">Semua Status</option>
         <option value="no_vendor">Belum Ada Pemasok</option>
         <option value="zero_price">Harga Masih 0 / Kosong</option>
@@ -97,6 +97,8 @@
 
     <div id="statusPurchasing" style="margin-top:10px; min-height:20px; font-size:.86rem;" aria-live="polite"></div>
 
+    <div id="purchasingPaginationTop" class="purchasing-pagination-bar"></div>
+
     <div class="tabel-wrap" style="max-height:62vh; margin-top:8px;">
       <table id="tabelPurchasing" style="min-width:1360px;">
         <thead>
@@ -116,6 +118,8 @@
         <tbody id="tbodyPurchasing"></tbody>
       </table>
     </div>
+
+    <div id="purchasingPaginationBottom" class="purchasing-pagination-bar" style="margin-top:8px;"></div>
   </div>
 
   <div class="sticky-save-bar" id="purchasingSaveBar">

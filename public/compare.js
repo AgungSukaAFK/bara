@@ -445,6 +445,39 @@ function allocateTotalByWeights(totalAmount, weights) {
   return out;
 }
 
+function roundArrayToTargetSum(rawValues, exactTargetSum) {
+  const arr = Array.isArray(rawValues) ? rawValues.map(v => Number(v) || 0) : [];
+  if (arr.length === 0) return [];
+  const rawSum = Number.isFinite(Number(exactTargetSum)) && Number(exactTargetSum) > 0
+    ? Number(exactTargetSum)
+    : arr.reduce((s, v) => s + v, 0);
+  const targetTotal = Math.round(rawSum);
+  const rounded = arr.map(v => Math.round(v));
+  let diff = targetTotal - rounded.reduce((s, v) => s + v, 0);
+  if (diff === 0) return rounded;
+
+  const indices = arr.map((v, i) => ({ i, err: v - rounded[i], val: v }))
+    .filter(x => x.val > 0)
+    .sort((a, b) => diff > 0 ? (b.err - a.err) : (a.err - b.err));
+
+  let ptr = 0;
+  while (diff !== 0 && indices.length > 0) {
+    const idx = indices[ptr % indices.length].i;
+    if (diff > 0) {
+      rounded[idx] += 1;
+      diff -= 1;
+    } else if (rounded[idx] > 0) {
+      rounded[idx] -= 1;
+      diff += 1;
+    } else {
+      break;
+    }
+    ptr++;
+    if (ptr > indices.length * 4) break;
+  }
+  return rounded;
+}
+
 function getCurrentCogsInputValue() {
   const nEl = document.getElementById("cfCogsRp");
   if (!nEl) return 0;
@@ -679,12 +712,57 @@ function getCompareAssetConfig() {
   };
 }
 
-function computeSubmissionMonthlyCosts(subList, costBasis) {
+function normalizeCompareLiniTag(val) {
+  const raw = String(val || "").trim().toUpperCase().replace(/\s+/g, " ");
+  if (!raw) return "";
+  if (raw === "LV" || raw === "BUDGET LV" || raw === "SEWA KENDARAAN") return "LV";
+  if (raw === "MANPOWER" || raw === "MAN POWER" || raw === "HR SALARY" || raw === "SALARY") return "MANPOWER";
+  if (raw === "UMUM" || raw === "OPERASIONAL" || raw === "NON" || raw === "AC PART" || raw === "ELECTRICAL") return "UMUM";
+  return "";
+}
+
+function inferDefaultCompareLini(akunName, departemen, detailNama) {
+  const akLow = String(akunName || "").trim().toLowerCase();
+  const nmLow = String(detailNama || "").trim().toLowerCase();
+  const deptUp = String(departemen || "").trim().toUpperCase();
+  if (akLow === "biaya sewa kendaraan") return "LV";
+  if (/(\bhr\s*salary\b|\bbiaya\s*gaji\b|\bgaji\b|\bsalary\b|\bupah\b|\bpayroll\b|\bman\s*power\b|\bmanpower\b)/i.test(akLow)) return "MANPOWER";
+  if (deptUp === "HR" && /(\bgaji\b|\bsalary\b|\bupah\b|\bpayroll\b|\btunjangan\b|\bman\s*power\b|\bmanpower\b)/i.test(akLow + " " + nmLow)) return "MANPOWER";
+  return "UMUM";
+}
+
+function getEffectiveCompareLini(akunName, departemen, itemObj, detailObj) {
+  const diTag = detailObj ? normalizeCompareLiniTag(detailObj.compare_lini) : "";
+  if (diTag) return diTag;
+  const itTag = itemObj ? normalizeCompareLiniTag(itemObj.compare_lini) : "";
+  if (itTag) return itTag;
+  return inferDefaultCompareLini(akunName, departemen, detailObj && detailObj.nama);
+}
+
+function getComparePartFilterMode(selPart) {
+  const raw = String(selPart || "").trim().toUpperCase().replace(/\s+/g, " ");
+  if (!raw) return "ALL";
+  if (raw === "LV" || raw === "BUDGET LV") return "LV";
+  if (raw === "MANPOWER" || raw === "MAN POWER" || raw === "HR SALARY") return "MANPOWER";
+  return "OTHER"; // AC PART, Electrical, dll -> Total biaya dikurangi LV & MANPOWER
+}
+
+function shouldIncludeCompareLini(effectiveLini, partFilterMode) {
+  if (partFilterMode === "ALL") return true;
+  if (partFilterMode === "LV") return effectiveLini === "LV";
+  if (partFilterMode === "MANPOWER") return effectiveLini === "MANPOWER";
+  return effectiveLini !== "LV" && effectiveLini !== "MANPOWER";
+}
+
+function computeSubmissionMonthlyCosts(subList, costBasis, selPart) {
   const { threshold, depYears } = getCompareAssetConfig();
+  const partFilterMode = getComparePartFilterMode(selPart);
   const monthlyKuesioner = Array(12).fill(0);
   const monthlyDep = Array(12).fill(0);
   const byDept = {};
   const byProyek = {};
+  const liniTotals = { LV: 0, MANPOWER: 0, UMUM: 0 };
+  const liniCounts = { LV: 0, MANPOWER: 0, UMUM: 0 };
 
   (subList || []).forEach(s => {
     const deptKey = String(s.departemen || "(Tanpa Dept)").trim();
@@ -692,7 +770,9 @@ function computeSubmissionMonthlyCosts(subList, costBasis) {
     if (!byDept[deptKey]) byDept[deptKey] = { dept: deptKey, kuesioner: 0, dep: 0, total: 0 };
     if (!byProyek[proyekKey]) byProyek[proyekKey] = { proyek: proyekKey, monthly: Array(12).fill(0), total: 0 };
 
-    let subAssetTotal = 0;
+    let subAssetTotalIncluded = 0;
+    const subAssetByLini = { LV: 0, MANPOWER: 0, UMUM: 0 };
+
     (s.items || []).forEach(it => {
       if (it.skipped) return;
       const akunLow = String(it.akun || "").trim().toLowerCase();
@@ -700,16 +780,25 @@ function computeSubmissionMonthlyCosts(subList, costBasis) {
       const details = Array.isArray(it.detail_items) ? it.detail_items : [];
       const itemMonthly = Array(12).fill(0);
 
-      if (details.length > 0 && (isAssetTrackable || costBasis === "pnl_acc")) {
+      if (details.length > 0) {
         details.forEach(di => {
           const qty = Number(di.qty) || 0;
           const harga = Number(di.harga) || 0;
           const rowTotal = Number(di.total) || (qty * harga);
           const isAsset = isAssetTrackable && harga >= threshold;
+          const effLini = getEffectiveCompareLini(it.akun, s.departemen, it, di);
+          const includeRow = shouldIncludeCompareLini(effLini, partFilterMode);
+          const mult = di.bulan === "setiap_bulan" ? 12 : 1;
+
           if (isAsset) {
-            const mult = di.bulan === "setiap_bulan" ? 12 : 1;
-            subAssetTotal += rowTotal * mult;
+            subAssetByLini[effLini] = (subAssetByLini[effLini] || 0) + (rowTotal * mult);
+            if (includeRow) subAssetTotalIncluded += rowTotal * mult;
           }
+          if (!(costBasis === "pnl_acc" && isAsset)) {
+            liniTotals[effLini] = (liniTotals[effLini] || 0) + (rowTotal * mult);
+            if (rowTotal > 0) liniCounts[effLini] = (liniCounts[effLini] || 0) + 1;
+          }
+          if (!includeRow) return;
           if (costBasis === "pnl_acc" && isAsset) {
             return; // CAPEX tidak dibebankan sekaligus pada basis P&L Akuntansi
           }
@@ -721,9 +810,16 @@ function computeSubmissionMonthlyCosts(subList, costBasis) {
           }
         });
       } else {
+        const effLini = getEffectiveCompareLini(it.akun, s.departemen, it, null);
+        const includeAcc = shouldIncludeCompareLini(effLini, partFilterMode);
+        let accSum = 0;
         for (let m = 0; m < 12; m++) {
-          itemMonthly[m] += Number(it[MONTH_KEYS[m]]) || 0;
+          const v = Number(it[MONTH_KEYS[m]]) || 0;
+          accSum += v;
+          if (includeAcc) itemMonthly[m] += v;
         }
+        liniTotals[effLini] = (liniTotals[effLini] || 0) + accSum;
+        if (accSum > 0) liniCounts[effLini] = (liniCounts[effLini] || 0) + 1;
       }
 
       const itemSum = itemMonthly.reduce((a, b) => a + b, 0);
@@ -735,7 +831,15 @@ function computeSubmissionMonthlyCosts(subList, costBasis) {
       }
     });
 
-    const subDepMonthly = costBasis === "cash_only" ? 0 : (subAssetTotal / depYears / 12);
+    if (costBasis !== "cash_only") {
+      ["LV", "MANPOWER", "UMUM"].forEach(lk => {
+        if (subAssetByLini[lk] > 0) {
+          liniTotals[lk] += (subAssetByLini[lk] / depYears);
+        }
+      });
+    }
+
+    const subDepMonthly = costBasis === "cash_only" ? 0 : (subAssetTotalIncluded / depYears / 12);
     if (subDepMonthly > 0) {
       byDept[deptKey].dep += subDepMonthly * 12;
       for (let m = 0; m < 12; m++) {
@@ -748,9 +852,19 @@ function computeSubmissionMonthlyCosts(subList, costBasis) {
   });
 
   return {
+    partFilterMode,
+    liniSummary: {
+      lv: Math.round(liniTotals.LV),
+      manpower: Math.round(liniTotals.MANPOWER),
+      umum: Math.round(liniTotals.UMUM),
+      total_all: Math.round(liniTotals.LV + liniTotals.MANPOWER + liniTotals.UMUM),
+      lv_count: liniCounts.LV,
+      manpower_count: liniCounts.MANPOWER,
+      umum_count: liniCounts.UMUM
+    },
     monthlyKuesioner: monthlyKuesioner.map(v => Math.round(v)),
     monthlyDep: monthlyDep.map(v => Math.round(v)),
-    byDept: Object.values(byDept).sort((a, b) => b.total - a.total),
+    byDept: Object.values(byDept).filter(d => d.total > 0 || partFilterMode === "ALL").sort((a, b) => b.total - a.total),
     byProyek
   };
 }
@@ -769,7 +883,7 @@ function recalculateAndRenderCompare() {
     if (selDept && String(s.departemen || "").trim() !== selDept) return false;
     return true;
   });
-  const costRes = computeSubmissionMonthlyCosts(filteredSubs, costBasis);
+  const costRes = computeSubmissionMonthlyCosts(filteredSubs, costBasis, selPart);
 
   // 2. Filter Forecast Rows (SUMMARY 2 -> Site/Part/Kategori, fallback ke by_customer/by_part)
   const rawSites = Array.isArray(forecastData.by_site) ? forecastData.by_site : [];
@@ -788,10 +902,12 @@ function recalculateAndRenderCompare() {
   });
 
   const revMonthly = Array(12).fill(0);
+  let exactRevTotal = 0;
   const partMap = new Map();
   if (rawSites.length > 0) {
     filteredSites.forEach(r => {
       for (let m = 0; m < 12; m++) revMonthly[m] += Number(r.monthly && r.monthly[m]) || 0;
+      exactRevTotal += Number(r.total) || 0;
       if (!partMap.has(r.part)) partMap.set(r.part, { part: r.part, monthly: Array(12).fill(0), total: 0 });
       const pm = partMap.get(r.part);
       for (let m = 0; m < 12; m++) pm.monthly[m] += Number(r.monthly && r.monthly[m]) || 0;
@@ -800,6 +916,7 @@ function recalculateAndRenderCompare() {
   } else if (filteredCustomers.length > 0 && !selProyek) {
     filteredCustomers.forEach(r => {
       for (let m = 0; m < 12; m++) revMonthly[m] += Number(r.monthly && r.monthly[m]) || 0;
+      exactRevTotal += Number(r.total) || 0;
       if (!partMap.has(r.part)) partMap.set(r.part, { part: r.part, monthly: Array(12).fill(0), total: 0 });
       const pm = partMap.get(r.part);
       for (let m = 0; m < 12; m++) pm.monthly[m] += Number(r.monthly && r.monthly[m]) || 0;
@@ -809,15 +926,17 @@ function recalculateAndRenderCompare() {
     (forecastData.by_part || []).forEach(p => {
       if (selPart && p.part !== selPart) return;
       for (let m = 0; m < 12; m++) revMonthly[m] += Number(p.monthly && p.monthly[m]) || 0;
+      exactRevTotal += Number(p.total) || 0;
       partMap.set(p.part, Object.assign({}, p));
     });
   }
 
-  // 3. Build Monthly P&L Array (Jan..Des)
+  // 3. Build Monthly P&L Array (Jan..Des) — selaraskan pembulatan bulanan agar total persis sama dengan sum Excel
+  const roundedRevMonthly = roundArrayToTargetSum(revMonthly, exactRevTotal);
   const monthlyCogsAlloc = allocateTotalByWeights(cogsRp, revMonthly);
   let cumulativeProfit = 0;
   const monthlyRows = MONTH_LABELS.map((lbl, idx) => {
-    const rev = Math.round(revMonthly[idx]);
+    const rev = roundedRevMonthly[idx] || 0;
     const ck = costRes.monthlyKuesioner[idx];
     const cd = costRes.monthlyDep[idx];
     const cogs = monthlyCogsAlloc[idx] || 0;
@@ -871,6 +990,8 @@ function recalculateAndRenderCompare() {
   });
 
   Object.keys(costRes.byProyek).forEach(pName => {
+    const projCost = costRes.byProyek[pName].total;
+    if (costRes.partFilterMode !== "ALL" && projCost <= 0) return;
     const key = pName.toLowerCase();
     if (!siteMergeMap.has(key)) {
       siteMergeMap.set(key, {
@@ -881,13 +1002,15 @@ function recalculateAndRenderCompare() {
         cost_kuesioner: 0
       });
     }
-    siteMergeMap.get(key).cost_kuesioner += costRes.byProyek[pName].total;
+    siteMergeMap.get(key).cost_kuesioner += projCost;
   });
 
   const siteEntries = Array.from(siteMergeMap.values());
+  const exactSiteRevSum = siteEntries.reduce((s, it) => s + (Number(it.revenue) || 0), 0);
+  const roundedSiteRevs = roundArrayToTargetSum(siteEntries.map(it => it.revenue), exactSiteRevSum);
   const siteCogsAlloc = allocateTotalByWeights(cogsRp, siteEntries.map(it => it.revenue));
   const siteRows = siteEntries.map((item, sIdx) => {
-    const rev = Math.round(item.revenue);
+    const rev = roundedSiteRevs[sIdx] || 0;
     const ck = Math.round(item.cost_kuesioner);
     const cogs = siteCogsAlloc[sIdx] || 0;
     const totalCost = ck + cogs;
@@ -916,6 +1039,8 @@ function recalculateAndRenderCompare() {
 
   lastCompareResult = {
     filters: { selProyek, selPart, selKat, selDept, costBasis, cogsRp },
+    partFilterMode: costRes.partFilterMode,
+    liniSummary: costRes.liniSummary,
     totals: {
       revenue: totRev,
       cost_kuesioner: totCk,
@@ -984,6 +1109,30 @@ function renderCompareHeroAndKpi(res) {
   }
 
   const kpiGrid = document.getElementById("compareKpiGrid");
+  const partRuleBanner = document.getElementById("comparePartRuleBanner");
+  const pMode = res.partFilterMode || "ALL";
+  const ls = res.liniSummary || { lv: 0, manpower: 0, umum: 0, total_all: 0, lv_count: 0, manpower_count: 0, umum_count: 0 };
+  let costLiniRuleLabel = "Semua Lini Bisnis (Total Seluruh Biaya Kuesioner)";
+  if (pMode === "LV") {
+    costLiniRuleLabel = "🚗 Lini LV: Dibandingkan dengan Biaya Sewa Kendaraan / Budget LV";
+  } else if (pMode === "MANPOWER") {
+    costLiniRuleLabel = "👷 Lini MANPOWER: Dibandingkan dengan Budget Manpower / HR Salary";
+  } else if (pMode === "OTHER") {
+    costLiniRuleLabel = `⚙️ Lini ${filters.selPart}: Total Biaya Dikurangi (Budget LV + Budget Manpower)`;
+  }
+  if (partRuleBanner) {
+    let activeRuleHtml = "";
+    if (pMode === "LV") {
+      activeRuleHtml = `<span>🚗 <strong>Mode Compare Lini LV Aktif:</strong> Pendapatan Forecast <b>LV</b> dibandingkan khusus dengan <b>Biaya Sewa Kendaraan / item bertanda Budget LV</b> (<b>Rp ${fmtRp(totals.cost_kuesioner + totals.cost_dep)}</b> dari ${ls.lv_count} baris item).</span>`;
+    } else if (pMode === "MANPOWER") {
+      activeRuleHtml = `<span>👷 <strong>Mode Compare Lini MANPOWER Aktif:</strong> Pendapatan Forecast <b>MANPOWER</b> dibandingkan khusus dengan <b>data inputan HR Salary / item bertanda Budget Manpower</b> (<b>Rp ${fmtRp(totals.cost_kuesioner + totals.cost_dep)}</b> dari ${ls.manpower_count} baris item).${ls.manpower === 0 ? ' <em style="color:#b45309;">(Tips: Tandai akun/item Gaji di menu Kuesioner dengan 👷 Budget Manpower)</em>' : ""}</span>`;
+    } else if (pMode === "OTHER") {
+      activeRuleHtml = `<span>⚙️ <strong>Mode Compare Lini ${escapeHtml(filters.selPart)} Aktif:</strong> Total Biaya Kuesioner (<b>Rp ${fmtRp(ls.total_all)}</b>) dikurangi 2 parameter [🚗 Budget LV <b>Rp ${fmtRp(ls.lv)}</b> + 👷 Budget Manpower <b>Rp ${fmtRp(ls.manpower)}</b>] = <b>Rp ${fmtRp(totals.cost_kuesioner + totals.cost_dep)}</b>.</span>`;
+    } else {
+      activeRuleHtml = `<span>🧩 <strong>Komposisi Biaya per Parameter Lini:</strong> Total Semua Biaya <b>Rp ${fmtRp(ls.total_all)}</b> &bull; 🚗 Budget LV (Sewa Kendaraan): <b>Rp ${fmtRp(ls.lv)}</b> &bull; 👷 Budget Manpower (HR Salary): <b>Rp ${fmtRp(ls.manpower)}</b> &bull; ⚙️ Operasional AC Part / Electrical: <b>Rp ${fmtRp(ls.umum)}</b></span>`;
+    }
+    partRuleBanner.innerHTML = `${activeRuleHtml}<a href="index.html" style="font-weight:700;color:#1d4ed8;text-decoration:none;white-space:nowrap;">🏷️ Atur Penanda LV / Manpower di Kuesioner &rarr;</a>`;
+  }
   if (kpiGrid) {
     const avgRev = Math.round(totals.revenue / 12);
     const avgCost = Math.round(totals.total_cost / 12);
@@ -997,7 +1146,7 @@ function renderCompareHeroAndKpi(res) {
       <div class="compare-kpi-card is-cost">
         <div class="compare-kpi-title">💸 Total Beban &amp; Biaya Budget</div>
         <div class="compare-kpi-val" style="color:#c2410c;">Rp ${fmtRp(totals.total_cost)}</div>
-        <div class="compare-kpi-sub">Kuesioner: <b>${fmtCompactRp(totals.cost_kuesioner)}</b> &bull; Dep: <b>${fmtCompactRp(totals.cost_dep)}</b>${totals.cost_cogs > 0 ? ` &bull; Simulasi HPP: <b>${fmtCompactRp(totals.cost_cogs)}</b>` : ""}</div>
+        <div class="compare-kpi-sub">Kuesioner: <b>${fmtCompactRp(totals.cost_kuesioner)}</b> &bull; Dep: <b>${fmtCompactRp(totals.cost_dep)}</b>${totals.cost_cogs > 0 ? ` &bull; Simulasi HPP: <b>${fmtCompactRp(totals.cost_cogs)}</b>` : ""}<br><span style="color:#1e40af;font-weight:600;">${escapeHtml(costLiniRuleLabel)}</span></div>
       </div>
       <div class="compare-kpi-card ${isProfit ? "is-profit" : "is-loss"}">
         <div class="compare-kpi-title">${isProfit ? "🏆 Estimasi Keuntungan Bersih" : "⚠️ Estimasi Kerugian Bersih"}</div>

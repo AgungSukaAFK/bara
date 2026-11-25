@@ -19,6 +19,5 @@ App ini memakai Supabase Lourdes (db.lourdes.cloud). app_id / schema = `budget`.
 - Supabase Lourdes adalah **satu-satunya** database. DB lama (Neon) sudah ditinggalkan: kode Postgres/Neon
   dan paketnya dihapus. Jangan menambah fallback ke DB lain atau ke file lokal.
   `createDatabaseClient()` melempar error kalau env Lourdes kosong.
-- Data dimigrasi sekali (2026-11-23) dari `Backup_All_Data_Budget_2027_2026-11-19 (2).json` dengan
-  `scripts/import-backup-to-lourdes.js` (Neon kehabisan kuota, tidak bisa dibaca).
+- Data dimigrasi sekali (2026-11-23) dari backup JSON Neon lama (Neon kehabisan kuota). Script & file backup sudah dihapus; lihat git history jika perlu.
 - Kredensial lokal di `.env.lourdes` (tidak di-commit), dibaca otomatis oleh server.js: cukup `npm start`.

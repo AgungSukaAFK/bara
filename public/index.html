@@ -154,6 +154,7 @@
       <button class="btn btn-success btn-sm" type="button" onclick="exportKuesionerExcel()">📊 Export Data Kuesioner (.xlsx)</button>
       <button class="btn btn-indigo btn-sm" type="button" onclick="bukaModalBackupRestore('backup')">💾 Backup All Data (.json)</button>
       <button class="btn btn-amber btn-sm" type="button" onclick="bukaModalBackupRestore('restore')">♻️ Restore Data (.json)</button>
+      <button class="btn btn-primary btn-sm" type="button" id="btnMoveAllDeptKuesioner" onclick="bukaModalMoveAllDept()" title="Pindahkan seluruh akun beserta daftar item kuesioner ini ke Departemen lain">🏢 Pindah Semua ke Dept Lain</button>
       <button class="btn btn-outline btn-sm" type="button" onclick="kosongkanSemua()">🗑️ Kosongkan semua</button>
     </div>
     <div class="table-toolbar">
@@ -377,6 +378,15 @@
             <label for="newDetailTipeAkun">Tipe Akun GL</label>
             <select id="newDetailTipeAkun"></select>
           </div>
+          <div class="detail-field">
+            <label for="newDetailCompareLini">🏷️ Penanda Budget Compare (LV / Manpower)</label>
+            <select id="newDetailCompareLini">
+              <option value="">Otomatis (Ikuti Akun / Default)</option>
+              <option value="LV">🚗 Budget LV (Sewa Kendaraan)</option>
+              <option value="MANPOWER">👷 Budget Manpower (HR Salary)</option>
+              <option value="UMUM">⚙️ Operasional Umum (AC Part / Electrical)</option>
+            </select>
+          </div>
           <div class="detail-form-actions">
             <button class="btn btn-outline btn-sm" type="button" id="btnCancelEditDetail" onclick="cancelEditDetailForm()" hidden>✕ Batal Edit</button>
             <button class="btn btn-outline btn-sm" type="button" onclick="resetDetailForm(true)">↺ Reset</button>
@@ -491,6 +501,55 @@
     <div class="modal-footer price-global-actions">
       <button class="btn btn-outline" type="button" onclick="tutupModalMoveDept()">Batal</button>
       <button class="btn btn-success" type="button" id="btnConfirmMoveDept" onclick="eksekusiMoveDept()">🏢 Pindahkan ke Departemen Tujuan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Pindahkan Semua Isian Kuesioner ke Departemen Lain -->
+<div id="modalMoveAllDeptKuesioner" class="modal" aria-hidden="true" style="z-index:1170;">
+  <div class="modal-content modal-history" style="max-width:780px; width:95vw; height:auto; max-height:90vh;" role="dialog" aria-modal="true" aria-labelledby="judulMoveAllDeptKuesioner">
+    <div class="modal-header">
+      <h3 id="judulMoveAllDeptKuesioner">🏢 Pindahkan Semua Isian Kuesioner ke Departemen Lain</h3>
+      <button class="close" type="button" aria-label="Tutup" onclick="tutupModalMoveAllDept()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:18px 20px; overflow-y:auto;">
+      <div id="infoMoveAllDept" class="price-global-match" style="margin-top:0; font-size:.86rem;"></div>
+      <div class="grid-2" style="margin-top:12px;">
+        <div>
+          <label for="selectTargetMoveAllDeptAll">Departemen Tujuan <span style="color:var(--danger)">*</span></label>
+          <select id="selectTargetMoveAllDeptAll" onchange="onTargetMoveAllDeptChange()"></select>
+        </div>
+        <div>
+          <label for="selectTargetMoveAllProyekAll">Proyek Tujuan <span style="color:var(--danger)">*</span></label>
+          <select id="selectTargetMoveAllProyekAll" onchange="updateMoveAllDeptPreview()"></select>
+        </div>
+      </div>
+      <div style="margin-top:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+          <label style="margin:0; font-weight:700; font-size:.84rem; color:var(--primary-dark);">Daftar Akun &amp; Item yang Akan Dipindahkan:</label>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button type="button" class="btn btn-outline btn-xs" onclick="toggleAllMoveAllDeptAccounts(true)">☑️ Pilih Semua</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="toggleAllMoveAllDeptAccounts(false)">⬜ Kosongkan</button>
+          </div>
+        </div>
+        <div id="listMoveAllDeptAccounts" style="max-height:220px; overflow-y:auto; border:1px solid var(--border); border-radius:8px; background:#fff;"></div>
+      </div>
+      <div style="margin-top:10px;">
+        <label for="inputMoveAllDeptNote">Catatan / Alasan Pindah (Opsional)</label>
+        <input type="text" id="inputMoveAllDeptNote" placeholder="Contoh: Konsolidasi pengajuan proyek cabang ke departemen tujuan">
+      </div>
+      <div style="margin-top:10px;">
+        <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-size:.84rem; font-weight:600;">
+          <input type="checkbox" id="chkSwitchToTargetDeptAfterMove" checked style="width:auto; margin:0;">
+          Langsung buka Departemen &amp; Proyek Tujuan setelah pemindahan berhasil
+        </label>
+      </div>
+      <div id="previewMoveAllDept" class="keterangan" style="margin-top:12px; font-size:.82rem;"></div>
+      <div id="errMoveAllDept" class="err-msg" style="margin-top:8px; font-size:.84rem; min-height:18px;"></div>
+    </div>
+    <div class="modal-footer price-global-actions">
+      <button class="btn btn-outline" type="button" onclick="tutupModalMoveAllDept()">Batal</button>
+      <button class="btn btn-success" type="button" id="btnConfirmMoveAllDept" onclick="eksekusiMoveAllDept()">🏢 Pindahkan Semua Isian ke Dept Tujuan</button>
     </div>
   </div>
 </div>

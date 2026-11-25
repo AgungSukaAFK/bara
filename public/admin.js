@@ -276,6 +276,8 @@ async function fetchAndApplyAdminData(opts){
         if(refreshedAcc) bukaDetailAkun(refreshedAcc, activeDetailRingkasanContext.monthIdx);
       } else if(activeDetailRingkasanContext.type === "bulan"){
         bukaDetailBulan(activeDetailRingkasanContext.monthIdx);
+      } else if(activeDetailRingkasanContext.type === "kpi"){
+        bukaDetailKpi(activeDetailRingkasanContext.kpiKey);
       }
     }
     return true;
@@ -322,17 +324,38 @@ function refreshAdminFilterDropdowns(){
   if(!fDept || !fProyek) return;
   const curDept = fDept.value;
   const curProyek = fProyek.value;
-  const depts = [...new Set(submissions.map(s=>s.departemen).filter(Boolean))].sort();
+  const rawDepts = [...new Set(submissions.map(s=>s.departemen).filter(Boolean))].sort();
+  const effDepts = [...new Set(rawDepts.map(d => getEffectiveAdminDept(d)).filter(Boolean))].sort();
   const proyeks = [...new Set(submissions.map(s=>s.proyek).filter(Boolean))].sort();
   fDept.innerHTML = '<option value="">Semua</option>';
-  depts.forEach(d=>{
-    const o=document.createElement("option"); o.value=d; o.textContent=d; fDept.appendChild(o);
+  effDepts.forEach(d=>{
+    const o = document.createElement("option");
+    o.value = d;
+    const rawMembers = rawDepts.filter(rd => getEffectiveAdminDept(rd).toLowerCase() === d.toLowerCase());
+    if(rawMembers.length > 1 || (rawMembers.length === 1 && rawMembers[0] !== d)){
+      o.textContent = `${d} (Gabungan: ${rawMembers.join(", ")})`;
+    } else {
+      o.textContent = d;
+    }
+    fDept.appendChild(o);
   });
+  const aliasedRawDepts = rawDepts.filter(rd => !effDepts.includes(rd));
+  if(aliasedRawDepts.length > 0){
+    const og = document.createElement("optgroup");
+    og.label = "Sub-Departemen Kuesioner Asal";
+    aliasedRawDepts.forEach(rd => {
+      const o = document.createElement("option");
+      o.value = rd;
+      o.textContent = `${rd} (→ ${getEffectiveAdminDept(rd)})`;
+      og.appendChild(o);
+    });
+    fDept.appendChild(og);
+  }
   fProyek.innerHTML = '<option value="">Semua</option>';
   proyeks.forEach(p=>{
     const o=document.createElement("option"); o.value=p; o.textContent=p; fProyek.appendChild(o);
   });
-  if(curDept && depts.includes(curDept)) fDept.value = curDept;
+  if(curDept && (effDepts.includes(curDept) || rawDepts.includes(curDept))) fDept.value = curDept;
   if(curProyek && proyeks.includes(curProyek)) fProyek.value = curProyek;
 }
 
@@ -360,18 +383,44 @@ function resetAdminFilters(){
   onSearchFilterChange();
 }
 
+function getEffectiveAdminDept(rawDept){
+  const d = String(rawDept || "").replace(/\s+/g, " ").trim();
+  if(!d) return "";
+  const map = (adminSettings && adminSettings.dept_alias_map && typeof adminSettings.dept_alias_map === "object")
+    ? adminSettings.dept_alias_map
+    : {};
+  if(map[d]) return String(map[d]).trim();
+  const low = d.toLowerCase();
+  const keys = Object.keys(map);
+  for(let i = 0; i < keys.length; i++){
+    const k = keys[i];
+    if(k.toLowerCase() === low && map[k]) return String(map[k]).trim();
+  }
+  return d;
+}
+
+function renderAdminDeptLabelHtml(rawDept){
+  const raw = String(rawDept || "-").trim() || "-";
+  const eff = getEffectiveAdminDept(raw) || raw;
+  if(eff.toLowerCase() !== raw.toLowerCase()){
+    return `<strong>${escapeHtml(eff)}</strong> <span class="badge-count-pill" style="font-size:.69rem;background:#e0f2fe;color:#0369a1;" title="Departemen asal di Kuesioner: ${escapeHtml(raw)}">${escapeHtml(raw)}</span>`;
+  }
+  return escapeHtml(raw);
+}
+
 function getFiltered(){
   const d = document.getElementById("fDept").value;
   const p = document.getElementById("fProyek").value;
   const qEl = document.getElementById("fSearchSubmission");
   const q = qEl ? String(qEl.value || "").trim().toLowerCase() : "";
   return submissions.filter(s=>{
-    const okDept = !d || s.departemen===d;
+    const effDept = getEffectiveAdminDept(s.departemen);
+    const okDept = !d || s.departemen === d || effDept === d;
     const okProyek = !p || s.proyek===p;
     if(!okDept || !okProyek) return false;
     if(!q) return true;
     const itemAkuns = (s.items || []).filter(it=>!it.skipped).map(it=>it.akun + " " + (it.no_akun || "")).join(" ");
-    const hay = [s.departemen, s.proyek, s.nama_pengisi, itemAkuns].join(" ").toLowerCase();
+    const hay = [s.departemen, effDept, s.proyek, s.nama_pengisi, itemAkuns].join(" ").toLowerCase();
     return hay.includes(q);
   });
 }
@@ -642,13 +691,47 @@ function renderKPI(){
 
   const kpiEl = document.getElementById("kpi");
   kpiEl.innerHTML = `
-    <div class="box"><div class="v">${list.length}</div><div class="l">Pengisian Kuesioner</div></div>
-    <div class="box"><div class="v">Rp ${fmtRp(purchaseTotal)}</div><div class="l">Belanja Item &amp; Jasa</div></div>
-    <div class="box" style="border-top-color:#0284c7;"><div class="v" style="color:#0369a1;">Rp ${fmtRp(assetDep.total_asset)}</div><div class="l">Total Asset yang Dibeli (${totalAssetCount} item)</div></div>
-    <div class="box" style="border-top-color:#7c3aed;"><div class="v" style="color:#d97706;">Rp ${fmtRp(assetDep.total_dep_annual)}</div><div class="l">Depresiasi Otomatis / Thn (${assetDep.depYears} Thn)</div></div>
-    <div class="box" style="border-top-color:#059669;"><div class="v" style="color:#dc2626;">Rp ${fmtRp(grandTotalWithDep)}</div><div class="l">Total Ringkasan (+ Depresiasi)</div></div>
-    <div class="box"><div class="v" style="color:#2563eb;">${detailWithGl} / ${totalDetailRows}</div><div class="l">Item Terisi No. &amp; Tipe GL</div></div>
+    <div class="box kpi-clickable" data-kpi="submissions" role="button" tabindex="0" title="Klik untuk melihat daftar pengisian kuesioner">
+      <div class="v">${list.length}</div>
+      <div class="l">Pengisian Kuesioner</div>
+      <div class="kpi-hint">🔍 Klik untuk detail</div>
+    </div>
+    <div class="box kpi-clickable" data-kpi="purchase" role="button" tabindex="0" title="Klik untuk melihat rincian belanja item & jasa">
+      <div class="v">Rp ${fmtRp(purchaseTotal)}</div>
+      <div class="l">Belanja Item &amp; Jasa</div>
+      <div class="kpi-hint">🔍 Klik untuk detail</div>
+    </div>
+    <div class="box kpi-clickable" data-kpi="asset" role="button" tabindex="0" style="border-top-color:#0284c7;" title="Klik untuk melihat daftar item Asset yang dibeli">
+      <div class="v" style="color:#0369a1;">Rp ${fmtRp(assetDep.total_asset)}</div>
+      <div class="l">Total Asset yang Dibeli (${totalAssetCount} item)</div>
+      <div class="kpi-hint">🔍 Klik untuk detail</div>
+    </div>
+    <div class="box kpi-clickable" data-kpi="depreciation" role="button" tabindex="0" style="border-top-color:#7c3aed;" title="Klik untuk melihat rincian depresiasi otomatis">
+      <div class="v" style="color:#d97706;">Rp ${fmtRp(assetDep.total_dep_annual)}</div>
+      <div class="l">Depresiasi Otomatis / Thn (${assetDep.depYears} Thn)</div>
+      <div class="kpi-hint">🔍 Klik untuk detail</div>
+    </div>
+    <div class="box kpi-clickable" data-kpi="grand_total" role="button" tabindex="0" style="border-top-color:#059669;" title="Klik untuk melihat rekapitulasi Total Ringkasan (+ Depresiasi)">
+      <div class="v" style="color:#dc2626;">Rp ${fmtRp(grandTotalWithDep)}</div>
+      <div class="l">Total Ringkasan (+ Depresiasi)</div>
+      <div class="kpi-hint">🔍 Klik untuk detail</div>
+    </div>
+    <div class="box kpi-clickable" data-kpi="gl_progress" role="button" tabindex="0" title="Klik untuk melihat status kelengkapan No. & Tipe GL">
+      <div class="v" style="color:#2563eb;">${detailWithGl} / ${totalDetailRows}</div>
+      <div class="l">Item Terisi No. &amp; Tipe GL</div>
+      <div class="kpi-hint">🔍 Klik untuk detail</div>
+    </div>
   `;
+  kpiEl.querySelectorAll(".kpi-clickable[data-kpi]").forEach(box => {
+    const key = box.getAttribute("data-kpi");
+    box.addEventListener("click", () => bukaDetailKpi(key));
+    box.addEventListener("keydown", e => {
+      if(e.key === "Enter" || e.key === " "){
+        e.preventDefault();
+        bukaDetailKpi(key);
+      }
+    });
+  });
 
   const bannerEl = document.getElementById("assetDepBanner");
   if(bannerEl){
@@ -694,7 +777,7 @@ function renderTabelSubmission(){
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>${fmtTanggal(s.timestamp)}</td>
-      <td>${escapeHtml(s.departemen)}</td>
+      <td>${renderAdminDeptLabelHtml(s.departemen)}</td>
       <td>${escapeHtml(s.proyek||"-")}</td>
       <td>${escapeHtml(s.nama_pengisi)}</td>
       <td style="text-align:right;">${totalCellHtml}</td>
@@ -1542,6 +1625,7 @@ window.addEventListener("click", e => {
   if(e.target === document.getElementById("modalUpdateNoSumber")) tutupModalUpdateNoSumber();
   if(e.target === document.getElementById("modalDeleteSubmission")) tutupModalDeleteSubmission();
   if(e.target === document.getElementById("modalExportTemplateKuesioner")) tutupModalExportTemplateKuesioner();
+  if(e.target === document.getElementById("modalExportPdfMode")) tutupModalExportPdfMode();
 });
 
 function tutupDetailRingkasan(){
@@ -2197,6 +2281,504 @@ function bukaDetailBulan(monthIdx){
   document.getElementById("modalDetailRingkasan").setAttribute("aria-hidden", "false");
 }
 
+function bukaShowDataById(subId){
+  const s = submissions.find(x => x.id === subId);
+  if(s) bukaShowData(s);
+}
+
+function bukaDetailAkunByNama(akunNama){
+  const byAkun = buildFilteredAkunMap();
+  const acc = byAkun[akunNama];
+  if(acc) bukaDetailAkun(acc, null);
+}
+
+function renderKpiBreakdownTable(title, colLabel, rowsMap, totalPurchase, totalDep, grandTotal){
+  const rows = Object.entries(rowsMap).map(([name, info]) => {
+    const subTotal = info.purchase + info.dep;
+    const pct = grandTotal > 0 ? ((subTotal / grandTotal) * 100).toFixed(1) : "0.0";
+    return { name, count: info.count, purchase: info.purchase, dep: info.dep, total: subTotal, pct };
+  }).sort((a, b) => b.total - a.total);
+  const bodyHtml = rows.length === 0
+    ? `<tr><td colspan="7" class="muted" style="text-align:center;">Tidak ada data pada filter aktif.</td></tr>`
+    : rows.map((r, i) => `<tr>
+        <td class="mon" style="text-align:center;">${i + 1}</td>
+        <td style="font-weight:700;">${escapeHtml(r.name)}</td>
+        <td class="mon" style="text-align:center;">${r.count}</td>
+        <td class="mon" style="text-align:right;">Rp ${fmtRp(r.purchase)}</td>
+        <td class="mon" style="text-align:right; color:#6d28d9;">Rp ${fmtRp(r.dep)}</td>
+        <td class="mon" style="text-align:right; font-weight:800; color:var(--primary-dark);">Rp ${fmtRp(r.total)}</td>
+        <td class="mon" style="text-align:right;">${r.pct}%</td>
+      </tr>`).join("") + `
+      <tr style="background:#dde7f0; font-weight:800;">
+        <td colspan="3">TOTAL KESELURUHAN (${rows.length} ${escapeHtml(colLabel.toLowerCase())})</td>
+        <td class="mon" style="text-align:right;">Rp ${fmtRp(totalPurchase)}</td>
+        <td class="mon" style="text-align:right; color:#6d28d9;">Rp ${fmtRp(totalDep)}</td>
+        <td class="mon" style="text-align:right; color:#dc2626;">Rp ${fmtRp(grandTotal)}</td>
+        <td class="mon" style="text-align:right;">100%</td>
+      </tr>`;
+  return `
+    <h4 style="margin:14px 0 8px 0; color:var(--primary-dark);">${title}</h4>
+    <div class="modal-table-scroll" style="margin-bottom:14px;">
+      <table style="width:100%; border-collapse:collapse; font-size:.83rem;">
+        <thead><tr style="background:#eef4fb;">
+          <th style="text-align:center;">No</th>
+          <th>${escapeHtml(colLabel)}</th>
+          <th style="text-align:center;">Pengisian</th>
+          <th style="text-align:right;">Belanja Item &amp; Jasa</th>
+          <th style="text-align:right;">Depresiasi Alokasi</th>
+          <th style="text-align:right;">Total Budget (+ Depresiasi)</th>
+          <th style="text-align:right;">Porsi (%)</th>
+        </tr></thead>
+        <tbody>${bodyHtml}</tbody>
+      </table>
+    </div>`;
+}
+
+function buildKpiDetailSubmissions(list){
+  const sorted = list.slice().sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  const depts = new Set(sorted.map(s => getEffectiveAdminDept(s.departemen) || s.departemen).filter(Boolean));
+  const proyeks = new Set(sorted.map(s => s.proyek).filter(Boolean));
+  let totalAktif = 0;
+  const rowsHtml = sorted.map((s, idx) => {
+    const items = s.items || [];
+    const filled = items.filter(it => !it.skipped).length;
+    const skipped = items.filter(it => it.skipped).length;
+    const subAktif = items.reduce((sum, it) => sum + (it.skipped ? 0 : (Number(it.total) || 0)), 0);
+    totalAktif += subAktif;
+    const encEdit = encodeURIComponent(JSON.stringify({ dept: s.departemen || "", proyek: s.proyek || "", akun: "" }));
+    const idSafe = escapeHtml(s.id || "");
+    return `<tr>
+      <td class="mon" style="text-align:center;">${idx + 1}</td>
+      <td>${escapeHtml(fmtTanggal(s.timestamp))}</td>
+      <td style="font-weight:700;">${renderAdminDeptLabelHtml(s.departemen)}</td>
+      <td>${escapeHtml(s.proyek || "-")}</td>
+      <td>${escapeHtml(s.nama_pengisi || "-")}</td>
+      <td style="text-align:center;"><span class="badge ${filled > 0 ? "badge-akun" : "badge-skip"}">${filled} diisi, ${skipped} skip</span></td>
+      <td class="mon" style="text-align:right; font-weight:700;">Rp ${fmtRp(subAktif)}</td>
+      <td style="text-align:center; white-space:nowrap;">
+        <button type="button" class="btn btn-outline btn-xs" onclick="bukaShowDataById('${idSafe}')">📄 Show Data</button>
+        <button type="button" class="btn btn-outline btn-xs" onclick="bukaEditDiKuesionerEncoded('${encEdit}')">✏️ Edit</button>
+      </td>
+    </tr>`;
+  }).join("");
+  return {
+    title: `📋 Rincian Pengisian Kuesioner (${sorted.length} Data)`,
+    html: `
+      <div class="price-global-match" style="margin-top:0;">
+        <strong>Total Pengisian:</strong> ${sorted.length} kuesioner &nbsp;|&nbsp;
+        <strong>Departemen:</strong> ${depts.size} dept &nbsp;|&nbsp;
+        <strong>Proyek / Site:</strong> ${proyeks.size} site &nbsp;|&nbsp;
+        <strong>Total Belanja Aktif:</strong> Rp ${fmtRp(totalAktif)}
+      </div>
+      <div class="modal-table-scroll">
+        <table style="width:100%; border-collapse:collapse; font-size:.83rem;">
+          <thead><tr style="background:#eef4fb;">
+            <th style="text-align:center;">No</th>
+            <th>Waktu Pengisian</th>
+            <th>Departemen</th>
+            <th>Proyek / Site</th>
+            <th>Pengisi</th>
+            <th style="text-align:center;">Status Akun</th>
+            <th style="text-align:right;">Total Aktif</th>
+            <th style="text-align:center;">Aksi</th>
+          </tr></thead>
+          <tbody>
+            ${sorted.length ? rowsHtml : '<tr><td colspan="8" class="muted" style="text-align:center;">Belum ada pengisian kuesioner pada filter aktif.</td></tr>'}
+            ${sorted.length ? `<tr style="background:#dde7f0; font-weight:800;"><td colspan="6">TOTAL BELANJA AKTIF (${sorted.length} pengisian)</td><td class="mon" style="text-align:right;">Rp ${fmtRp(totalAktif)}</td><td></td></tr>` : ""}
+          </tbody>
+        </table>
+      </div>`
+  };
+}
+
+function buildKpiDetailPurchase(list){
+  const byAkun = buildFilteredAkunMap();
+  const akunList = Object.values(byAkun).filter(a => !a.is_auto_depreciation && a.total > 0).sort((a, b) => b.total - a.total);
+  const purchaseTotal = akunList.reduce((s, a) => s + a.total, 0);
+  const byMonth = MONTH_KEYS.map(() => 0);
+  akunList.forEach(a => MONTH_KEYS.forEach((_, mi) => { byMonth[mi] += a.monthly[mi] || 0; }));
+  let totalItemRows = 0;
+  list.forEach(s => (s.items || []).forEach(it => { if(!it.skipped) totalItemRows += (it.detail_items || []).length || 1; }));
+
+  const rowsHtml = akunList.map((a, idx) => {
+    const pct = purchaseTotal > 0 ? ((a.total / purchaseTotal) * 100).toFixed(1) : "0.0";
+    const encAkun = encodeURIComponent(a.nama);
+    return `<tr>
+      <td class="mon" style="text-align:center;">${idx + 1}</td>
+      <td style="font-weight:700;">${escapeHtml(a.nama)}</td>
+      <td style="color:var(--muted);">${escapeHtml(a.kategori)}</td>
+      <td class="mon" style="text-align:center;">${escapeHtml(a.no_akun || "-")}</td>
+      <td style="text-align:center;">${escapeHtml(a.tipe_akun || "-")}</td>
+      <td class="mon" style="text-align:center;">${a.count}</td>
+      <td class="mon" style="text-align:right; font-weight:700;">Rp ${fmtRp(a.total)}</td>
+      <td class="mon" style="text-align:right;">${pct}%</td>
+      <td style="text-align:center;"><button type="button" class="btn btn-outline btn-xs" onclick="bukaDetailAkunByNama(decodeURIComponent('${encAkun}'))">📑 Rincian</button></td>
+    </tr>`;
+  }).join("");
+
+  const monthRows = MONTH_LABELS.map((lbl, mi) => {
+    const val = byMonth[mi];
+    const pct = purchaseTotal > 0 ? ((val / purchaseTotal) * 100).toFixed(1) : "0.0";
+    return `<tr>
+      <td style="font-weight:600;">${escapeHtml(lbl)} 2027</td>
+      <td class="mon" style="text-align:right; font-weight:700;">Rp ${fmtRp(val)}</td>
+      <td class="mon" style="text-align:right;">${pct}%</td>
+      <td style="text-align:center;"><button type="button" class="btn btn-outline btn-xs" onclick="bukaDetailBulan(${mi})">📅 Detail Bulan</button></td>
+    </tr>`;
+  }).join("");
+
+  return {
+    title: `💰 Rincian Belanja Item & Jasa (Rp ${fmtRp(purchaseTotal)})`,
+    html: `
+      <div class="price-global-match" style="margin-top:0;">
+        <strong>Total Belanja Item &amp; Jasa:</strong> Rp ${fmtRp(purchaseTotal)} &nbsp;|&nbsp;
+        <strong>Akun Aktif:</strong> ${akunList.length} akun &nbsp;|&nbsp;
+        <strong>Estimasi Baris Item:</strong> ${totalItemRows} baris &nbsp;|&nbsp;
+        <em>(Tidak termasuk Depresiasi Otomatis)</em>
+      </div>
+      <h4 style="margin:12px 0 8px 0; color:var(--primary-dark);">1. Rekap Belanja per Akun</h4>
+      <div class="modal-table-scroll" style="margin-bottom:16px;">
+        <table style="width:100%; border-collapse:collapse; font-size:.83rem;">
+          <thead><tr style="background:#eef4fb;">
+            <th style="text-align:center;">No</th><th>Nama Akun</th><th>Kategori</th>
+            <th style="text-align:center;">No. Akun</th><th style="text-align:center;">Tipe</th>
+            <th style="text-align:center;">Pengisian</th><th style="text-align:right;">Total / Tahun</th>
+            <th style="text-align:right;">Porsi (%)</th><th style="text-align:center;">Aksi</th>
+          </tr></thead>
+          <tbody>
+            ${akunList.length ? rowsHtml + `<tr style="background:#dde7f0; font-weight:800;"><td colspan="6">TOTAL BELANJA ITEM &amp; JASA</td><td class="mon" style="text-align:right;">Rp ${fmtRp(purchaseTotal)}</td><td class="mon" style="text-align:right;">100%</td><td></td></tr>` : '<tr><td colspan="9" class="muted" style="text-align:center;">Tidak ada belanja pada filter aktif.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+      <h4 style="margin:12px 0 8px 0; color:var(--primary-dark);">2. Distribusi Belanja per Bulan (Jan–Des 2027)</h4>
+      <div class="modal-table-scroll">
+        <table style="width:100%; border-collapse:collapse; font-size:.83rem;">
+          <thead><tr style="background:#eef4fb;">
+            <th>Bulan</th><th style="text-align:right;">Belanja Item &amp; Jasa</th><th style="text-align:right;">Porsi (%)</th><th style="text-align:center;">Aksi</th>
+          </tr></thead>
+          <tbody>${monthRows}</tbody>
+        </table>
+      </div>`
+  };
+}
+
+function buildKpiDetailAsset(list, assetDep){
+  const totalAssetCount = (assetDep.peralatan_kerja.asset_count || 0) + (assetDep.perlengkapan_kantor.asset_count || 0);
+  const summaryHtml = `
+    <div class="price-global-match" style="margin-top:0; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+      <div>
+        <strong>Total Asset Dibeli:</strong> Rp ${fmtRp(assetDep.total_asset)} (${totalAssetCount} item) &nbsp;|&nbsp;
+        <strong>Batas Harga Satuan Asset:</strong> &ge; Rp ${fmtRp(assetDep.threshold)} &nbsp;|&nbsp;
+        <strong>Non-Asset Akun Terkait:</strong> Rp ${fmtRp(assetDep.total_non_asset)}
+      </div>
+      <button type="button" class="btn btn-outline btn-xs" onclick="tutupDetailRingkasan(); bukaModalAssetDepSetting();">⚙️ Ubah Ketentuan Asset</button>
+    </div>
+    <h4 style="margin:12px 0 8px 0; color:#4c1d95;">1. Ringkasan Kategori Barang Asset vs Non-Asset</h4>
+    <div class="modal-table-scroll" style="margin-bottom:14px;">
+      <table style="width:100%; border-collapse:collapse; font-size:.83rem;">
+        <thead><tr style="background:#f3e8ff; color:#4c1d95;">
+          <th>Akun Sumber</th><th style="text-align:center;">Item Asset</th>
+          <th style="text-align:right;">Nilai Asset (&ge; Rp ${fmtRp(assetDep.threshold)})</th>
+          <th style="text-align:center;">Item Non-Asset</th>
+          <th style="text-align:right;">Nilai Non-Asset</th>
+          <th style="text-align:right;">Depresiasi / Bln</th>
+          <th style="text-align:right;">Depresiasi / Thn</th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td style="font-weight:700;">🔧 Biaya Peralatan Kerja</td>
+            <td class="mon" style="text-align:center;">${assetDep.peralatan_kerja.asset_count}</td>
+            <td class="mon" style="text-align:right; font-weight:700; color:#0369a1;">Rp ${fmtRp(assetDep.peralatan_kerja.asset_total)}</td>
+            <td class="mon" style="text-align:center;">${assetDep.peralatan_kerja.non_asset_count}</td>
+            <td class="mon" style="text-align:right;">Rp ${fmtRp(assetDep.peralatan_kerja.non_asset_total)}</td>
+            <td class="mon" style="text-align:right;">Rp ${fmtRp(assetDep.peralatan_kerja.monthly_dep)}</td>
+            <td class="mon" style="text-align:right; font-weight:700;">Rp ${fmtRp(assetDep.peralatan_kerja.annual_dep)}</td>
+          </tr>
+          <tr>
+            <td style="font-weight:700;">🖥️ Biaya Perlengkapan Kantor</td>
+            <td class="mon" style="text-align:center;">${assetDep.perlengkapan_kantor.asset_count}</td>
+            <td class="mon" style="text-align:right; font-weight:700; color:#0369a1;">Rp ${fmtRp(assetDep.perlengkapan_kantor.asset_total)}</td>
+            <td class="mon" style="text-align:center;">${assetDep.perlengkapan_kantor.non_asset_count}</td>
+            <td class="mon" style="text-align:right;">Rp ${fmtRp(assetDep.perlengkapan_kantor.non_asset_total)}</td>
+            <td class="mon" style="text-align:right;">Rp ${fmtRp(assetDep.perlengkapan_kantor.monthly_dep)}</td>
+            <td class="mon" style="text-align:right; font-weight:700;">Rp ${fmtRp(assetDep.perlengkapan_kantor.annual_dep)}</td>
+          </tr>
+          <tr style="background:#ede9fe; font-weight:800; color:#4c1d95;">
+            <td>TOTAL ASSET</td>
+            <td class="mon" style="text-align:center;">${totalAssetCount}</td>
+            <td class="mon" style="text-align:right;">Rp ${fmtRp(assetDep.total_asset)}</td>
+            <td class="mon" style="text-align:center;">${assetDep.peralatan_kerja.non_asset_count + assetDep.perlengkapan_kantor.non_asset_count}</td>
+            <td class="mon" style="text-align:right;">Rp ${fmtRp(assetDep.total_non_asset)}</td>
+            <td class="mon" style="text-align:right;">Rp ${fmtRp(assetDep.total_dep_monthly)}</td>
+            <td class="mon" style="text-align:right;">Rp ${fmtRp(assetDep.total_dep_annual)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>`;
+  const srcTables = assetDep.depAccounts.map(acc => buildAssetSourceItemsTableHtml(acc)).join("");
+  return {
+    title: `🏢 Rincian Total Asset yang Dibeli (${totalAssetCount} Item)`,
+    html: summaryHtml + (srcTables || '<p class="muted" style="text-align:center; padding:16px;">Belum ada item barang dengan harga satuan mencapai batas Asset pada filter aktif.</p>')
+  };
+}
+
+function buildKpiDetailDepreciation(assetDep){
+  const totalAssetCount = (assetDep.peralatan_kerja.asset_count || 0) + (assetDep.perlengkapan_kantor.asset_count || 0);
+  const accRows = assetDep.depAccounts.map(acc => {
+    const encAkun = encodeURIComponent(acc.nama);
+    return `<tr>
+      <td style="font-weight:700;">${escapeHtml(acc.nama)}</td>
+      <td>${escapeHtml(acc.source_akun)}</td>
+      <td class="mon" style="text-align:center;">${escapeHtml(acc.no_akun || "-")} (${escapeHtml(acc.tipe_akun || "-")})</td>
+      <td class="mon" style="text-align:center;">${acc.count}</td>
+      <td class="mon" style="text-align:right;">Rp ${fmtRp(acc.asset_basis)}</td>
+      <td class="mon" style="text-align:right; color:#1d4ed8; font-weight:700;">Rp ${fmtRp(acc.monthly[0] || 0)}</td>
+      <td class="mon" style="text-align:right; color:#d97706; font-weight:800;">Rp ${fmtRp(acc.total)}</td>
+      <td style="text-align:center;"><button type="button" class="btn btn-outline btn-xs" onclick="bukaDetailAkunByNama(decodeURIComponent('${encAkun}'))">📑 Rincian</button></td>
+    </tr>`;
+  }).join("");
+
+  const allocRows = [];
+  assetDep.depAccounts.forEach(acc => {
+    (acc.submissions || []).forEach(sub => {
+      allocRows.push({ depAkun: acc.nama, departemen: sub.departemen, proyek: sub.proyek, info: sub.nama_pengisi, monthly: sub.monthly[0] || 0, annual: sub.total || 0 });
+    });
+  });
+  const allocBody = allocRows.length === 0
+    ? '<tr><td colspan="6" class="muted" style="text-align:center;">Belum ada beban depresiasi otomatis pada filter aktif.</td></tr>'
+    : allocRows.map(r => `<tr>
+        <td style="font-weight:600;">${escapeHtml(r.depAkun)}</td>
+        <td style="font-weight:700;">${escapeHtml(r.departemen)}</td>
+        <td>${escapeHtml(r.proyek)}</td>
+        <td style="white-space:normal; min-width:170px;">${escapeHtml(r.info)}</td>
+        <td class="mon" style="text-align:right;">Rp ${fmtRp(r.monthly)}</td>
+        <td class="mon" style="text-align:right; font-weight:800; color:#d97706;">Rp ${fmtRp(r.annual)}</td>
+      </tr>`).join("");
+
+  return {
+    title: `📉 Rincian Depresiasi Otomatis (${assetDep.depYears} Tahun)`,
+    html: `
+      <div class="price-global-match" style="margin-top:0; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <strong>Total Depresiasi / Tahun:</strong> Rp ${fmtRp(assetDep.total_dep_annual)} &nbsp;|&nbsp;
+          <strong>Depresiasi / Bulan:</strong> Rp ${fmtRp(assetDep.total_dep_monthly)} &nbsp;|&nbsp;
+          <strong>Basis Nilai Asset:</strong> Rp ${fmtRp(assetDep.total_asset)} (${totalAssetCount} item) &divide; ${assetDep.depYears} Thn
+        </div>
+        <button type="button" class="btn btn-outline btn-xs" onclick="tutupDetailRingkasan(); bukaModalAssetDepSetting();">⚙️ Atur Masa Manfaat (${assetDep.depYears} Thn)</button>
+      </div>
+      <h4 style="margin:12px 0 8px 0; color:var(--primary-dark);">1. Akun Depresiasi Otomatis</h4>
+      <div class="modal-table-scroll" style="margin-bottom:14px;">
+        <table style="width:100%; border-collapse:collapse; font-size:.83rem;">
+          <thead><tr style="background:#eef4fb;">
+            <th>Akun Depresiasi</th><th>Sumber Asset</th><th style="text-align:center;">GL</th>
+            <th style="text-align:center;">Item</th><th style="text-align:right;">Nilai Asset Basis</th>
+            <th style="text-align:right;">Depresiasi / Bln</th><th style="text-align:right;">Depresiasi / Thn</th><th style="text-align:center;">Aksi</th>
+          </tr></thead>
+          <tbody>
+            ${accRows}
+            <tr style="background:#dde7f0; font-weight:800;">
+              <td colspan="4">TOTAL DEPRESIASI OTOMATIS</td>
+              <td class="mon" style="text-align:right;">Rp ${fmtRp(assetDep.total_asset)}</td>
+              <td class="mon" style="text-align:right;">Rp ${fmtRp(assetDep.total_dep_monthly)}</td>
+              <td class="mon" style="text-align:right;">Rp ${fmtRp(assetDep.total_dep_annual)}</td>
+              <td></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h4 style="margin:12px 0 8px 0; color:var(--primary-dark);">2. Alokasi Depresiasi per Departemen &amp; Proyek</h4>
+      <div class="modal-table-scroll">
+        <table style="width:100%; border-collapse:collapse; font-size:.83rem;">
+          <thead><tr style="background:#eef4fb;">
+            <th>Akun Depresiasi</th><th>Departemen</th><th>Proyek</th><th>Pengisi &amp; Basis Asset</th>
+            <th style="text-align:right;">Depresiasi / Bln</th><th style="text-align:right;">Depresiasi / Thn</th>
+          </tr></thead>
+          <tbody>${allocBody}</tbody>
+        </table>
+      </div>`
+  };
+}
+
+function buildKpiDetailGrandTotal(list, assetDep){
+  let purchaseTotal = 0;
+  const byDept = {};
+  const byProyek = {};
+  const byTipe = {};
+  const touch = (map, key, countInc, purchaseInc, depInc) => {
+    const k = key || "-";
+    if(!map[k]) map[k] = { count: 0, purchase: 0, dep: 0 };
+    map[k].count += countInc;
+    map[k].purchase += purchaseInc;
+    map[k].dep += depInc;
+  };
+  list.forEach(s => {
+    const subPurchase = (s.items || []).reduce((sum, it) => sum + (it.skipped ? 0 : (Number(it.total) || 0)), 0);
+    purchaseTotal += subPurchase;
+    const effDept = getEffectiveAdminDept(s.departemen) || s.departemen || "-";
+    touch(byDept, effDept, 1, subPurchase, 0);
+    touch(byProyek, s.proyek || "-", 1, subPurchase, 0);
+    (s.items || []).forEach(it => {
+      if(it.skipped) return;
+      const gl = getAdminGlForAccount(it.akun, s.departemen);
+      const t = getAdminDeptSpecificTipeAkun(it.akun, s.departemen, it.tipe_akun || gl.tipe_akun || "") || "Belum Ditentukan";
+      touch(byTipe, t, 0, Number(it.total) || 0, 0);
+    });
+  });
+  assetDep.depAccounts.forEach(acc => {
+    (acc.submissions || []).forEach(sub => {
+      const effSubDept = getEffectiveAdminDept(sub.departemen) || sub.departemen || "-";
+      touch(byDept, effSubDept, 0, 0, Number(sub.total) || 0);
+      touch(byProyek, sub.proyek || "-", 0, 0, Number(sub.total) || 0);
+    });
+    if((Number(acc.total) || 0) > 0){
+      touch(byTipe, acc.tipe_akun || "Beban", 0, 0, Number(acc.total) || 0);
+    }
+  });
+  const totalDep = assetDep.total_dep_annual || 0;
+  const grandTotal = purchaseTotal + totalDep;
+  const pctBuy = grandTotal > 0 ? ((purchaseTotal / grandTotal) * 100).toFixed(1) : "0.0";
+  const pctDep = grandTotal > 0 ? ((totalDep / grandTotal) * 100).toFixed(1) : "0.0";
+  return {
+    title: `📊 Rincian Total Ringkasan Budget (+ Depresiasi) — Rp ${fmtRp(grandTotal)}`,
+    html: `
+      <div class="price-global-match" style="margin-top:0;">
+        <strong>Belanja Item &amp; Jasa:</strong> Rp ${fmtRp(purchaseTotal)} (${pctBuy}%) &nbsp;+&nbsp;
+        <strong>Depresiasi Otomatis / Thn:</strong> Rp ${fmtRp(totalDep)} (${pctDep}%) &nbsp;=&nbsp;
+        <strong>Total Ringkasan:</strong> <span style="color:#dc2626; font-weight:800;">Rp ${fmtRp(grandTotal)}</span>
+      </div>` +
+      renderKpiBreakdownTable("1. Rekapitulasi per Departemen", "Departemen", byDept, purchaseTotal, totalDep, grandTotal) +
+      renderKpiBreakdownTable("2. Rekapitulasi per Proyek / Site", "Proyek", byProyek, purchaseTotal, totalDep, grandTotal) +
+      renderKpiBreakdownTable("3. Komposisi per Tipe Akun GL", "Tipe Akun", byTipe, purchaseTotal, totalDep, grandTotal)
+  };
+}
+
+function buildKpiDetailGlProgress(list){
+  let totalRows = 0;
+  let filledRows = 0;
+  const byAkunMap = {};
+  const missingList = [];
+  list.forEach(s => {
+    (s.items || []).forEach(it => {
+      if(it.skipped) return;
+      const details = Array.isArray(it.detail_items) ? it.detail_items : [];
+      if(!byAkunMap[it.akun]) byAkunMap[it.akun] = { total: 0, filled: 0, missing: 0, missingNominal: 0 };
+      details.forEach(di => {
+        totalRows++;
+        byAkunMap[it.akun].total++;
+        const hasNo = !!String(di.no_akun || "").trim();
+        const hasTipe = !!String(di.tipe_akun || "").trim();
+        if(hasNo && hasTipe){
+          filledRows++;
+          byAkunMap[it.akun].filled++;
+        } else {
+          const lineTotal = computeAdminDetailLineTotal(di) * (di.bulan === "setiap_bulan" ? 12 : 1);
+          byAkunMap[it.akun].missing++;
+          byAkunMap[it.akun].missingNominal += lineTotal;
+          missingList.push({
+            budget_id: di.budget_id || "-",
+            departemen: s.departemen || "-",
+            proyek: s.proyek || "-",
+            akun: it.akun,
+            nama: di.nama || "-",
+            no_akun: di.no_akun || "",
+            tipe_akun: di.tipe_akun || "",
+            total: lineTotal
+          });
+        }
+      });
+    });
+  });
+  const missingRows = totalRows - filledRows;
+  const pct = totalRows > 0 ? ((filledRows / totalRows) * 100).toFixed(1) : "0.0";
+  const akunRows = Object.entries(byAkunMap).sort((a, b) => b[1].missing - a[1].missing || b[1].total - a[1].total);
+  const akunBody = akunRows.length === 0
+    ? '<tr><td colspan="6" class="muted" style="text-align:center;">Tidak ada detail item pada filter aktif.</td></tr>'
+    : akunRows.map(([akun, st]) => `<tr>
+        <td style="font-weight:700;">${escapeHtml(akun)}</td>
+        <td class="mon" style="text-align:center;">${st.total}</td>
+        <td class="mon" style="text-align:center; color:#047857; font-weight:700;">${st.filled}</td>
+        <td class="mon" style="text-align:center; color:${st.missing > 0 ? "#dc2626" : "#64748b"}; font-weight:700;">${st.missing}</td>
+        <td class="mon" style="text-align:right;">Rp ${fmtRp(st.missingNominal)}</td>
+        <td style="text-align:center;">${st.missing === 0 ? '<span class="badge badge-akun">Lengkap</span>' : '<span class="badge badge-skip">Perlu Lengkapi</span>'}</td>
+      </tr>`).join("");
+
+  const maxShow = 200;
+  const shownMissing = missingList.slice(0, maxShow);
+  const missingBody = shownMissing.length === 0
+    ? '<tr><td colspan="8" style="text-align:center; color:#047857; font-weight:700;">✅ Seluruh detail item pada filter aktif sudah terisi No. &amp; Tipe GL lengkap.</td></tr>'
+    : shownMissing.map(m => {
+        const enc = encodeURIComponent(JSON.stringify({ dept: m.departemen, proyek: m.proyek, akun: m.akun, bid: m.budget_id !== "-" ? m.budget_id : "", item: m.nama !== "-" ? m.nama : "" }));
+        return `<tr>
+          <td class="mon" style="text-align:center;">${escapeHtml(m.budget_id)}</td>
+          <td style="font-weight:700;">${escapeHtml(m.departemen)}</td>
+          <td>${escapeHtml(m.proyek)}</td>
+          <td>${escapeHtml(m.akun)}</td>
+          <td style="white-space:normal; min-width:150px;">${escapeHtml(m.nama)}</td>
+          <td class="mon" style="text-align:center; color:${m.no_akun ? "#047857" : "#dc2626"};">${escapeHtml(m.no_akun || "Kosong")}</td>
+          <td style="text-align:center; color:${m.tipe_akun ? "#047857" : "#dc2626"};">${escapeHtml(m.tipe_akun || "Kosong")}</td>
+          <td style="text-align:center;"><button type="button" class="btn btn-outline btn-xs" onclick="bukaEditDiKuesionerEncoded('${enc}')">✏️ Edit</button></td>
+        </tr>`;
+      }).join("");
+  const extraNote = missingList.length > maxShow ? `<p class="muted" style="font-size:.8rem; margin-top:6px;">Menampilkan ${maxShow} dari ${missingList.length} item yang belum lengkap GL. Gunakan tombol <b>Lengkapi / Sinkronkan Data GL</b> di atas untuk sinkronisasi massal.</p>` : "";
+
+  return {
+    title: `🧾 Status Kelengkapan No. & Tipe GL (${filledRows} / ${totalRows})`,
+    html: `
+      <div class="price-global-match" style="margin-top:0; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <strong>Terisi Lengkap:</strong> ${filledRows} item (${pct}%) &nbsp;|&nbsp;
+          <strong>Belum Lengkap:</strong> <span style="color:${missingRows > 0 ? "#dc2626" : "#047857"}; font-weight:800;">${missingRows} item</span> &nbsp;|&nbsp;
+          <strong>Total Baris Detail:</strong> ${totalRows} item
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-amber btn-xs" onclick="tutupDetailRingkasan(); bukaModalSyncGl();">🔄 Lengkapi / Sinkronkan Data GL</button>
+          <button type="button" class="btn btn-indigo btn-xs" onclick="tutupDetailRingkasan(); bukaModalGlMaster();">📚 Master Akun GL</button>
+        </div>
+      </div>
+      <h4 style="margin:12px 0 8px 0; color:var(--primary-dark);">1. Rekap Kelengkapan GL per Akun</h4>
+      <div class="modal-table-scroll" style="margin-bottom:14px;">
+        <table style="width:100%; border-collapse:collapse; font-size:.83rem;">
+          <thead><tr style="background:#eef4fb;">
+            <th>Nama Akun</th><th style="text-align:center;">Total Item</th><th style="text-align:center;">Lengkap GL</th>
+            <th style="text-align:center;">Belum Lengkap</th><th style="text-align:right;">Nominal Belum Lengkap</th><th style="text-align:center;">Status</th>
+          </tr></thead>
+          <tbody>${akunBody}</tbody>
+        </table>
+      </div>
+      <h4 style="margin:12px 0 8px 0; color:var(--primary-dark);">2. Daftar Item yang Belum Lengkap No. / Tipe GL (${missingList.length} Item)</h4>
+      <div class="modal-table-scroll">
+        <table style="width:100%; border-collapse:collapse; font-size:.82rem;">
+          <thead><tr style="background:#eef4fb;">
+            <th>ID Budget</th><th>Departemen</th><th>Proyek</th><th>Akun</th><th>Nama Item</th>
+            <th style="text-align:center;">No. Akun</th><th style="text-align:center;">Tipe GL</th><th style="text-align:center;">Aksi</th>
+          </tr></thead>
+          <tbody>${missingBody}</tbody>
+        </table>
+      </div>${extraNote}`
+  };
+}
+
+function bukaDetailKpi(kpiKey){
+  activeDetailRingkasanContext = { type: "kpi", kpiKey };
+  const list = getFiltered();
+  const assetDep = computeAdminAssetDepreciation(list);
+  const builders = {
+    submissions: () => buildKpiDetailSubmissions(list),
+    purchase: () => buildKpiDetailPurchase(list),
+    asset: () => buildKpiDetailAsset(list, assetDep),
+    depreciation: () => buildKpiDetailDepreciation(assetDep),
+    grand_total: () => buildKpiDetailGrandTotal(list, assetDep),
+    gl_progress: () => buildKpiDetailGlProgress(list)
+  };
+  const fn = builders[kpiKey];
+  if(!fn) return;
+  const view = fn();
+  document.getElementById("judulDetailRingkasan").textContent = view.title;
+  document.getElementById("bodyDetailRingkasan").innerHTML = view.html;
+  document.getElementById("modalDetailRingkasan").style.display = "block";
+  document.getElementById("modalDetailRingkasan").setAttribute("aria-hidden", "false");
+}
+
 // ---------- Executive Resume & Charts ----------
 function fmtCompactRp(v){
   const n = Number(v) || 0;
@@ -2235,7 +2817,7 @@ function buildDashboardAnalytics(list, assetDep){
   let missingPriceCount = 0;
 
   (list || []).forEach(s => {
-    const deptLabel = String(s.departemen || "").replace(/\s+/g, " ").trim() || "(Tanpa Departemen)";
+    const deptLabel = getEffectiveAdminDept(s.departemen) || "(Tanpa Departemen)";
     const proyekLabel = String(s.proyek || "").replace(/\s+/g, " ").trim() || "(Tanpa Proyek)";
     const dept = deptLabel.toLowerCase();
     const proyek = proyekLabel.toLowerCase();
@@ -2815,16 +3397,251 @@ function drawCharts(){
 function escapeHtml(t){
   return String(t).replace(/[&<>"']/g, c=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 }
-async function exportExcel(){
-  const d = document.getElementById("fDept").value;
-  const p = document.getElementById("fProyek").value;
+
+let exportExcelSelectedDepts = new Set();
+
+function getExportExcelDepartmentOptions(mergeSameDept){
+  const rawSet = new Set();
+  ((adminSettings && adminSettings.departemen) || []).forEach(d => { if(d) rawSet.add(String(d).trim()); });
+  (submissions || []).forEach(s => { if(s && s.departemen) rawSet.add(String(s.departemen).trim()); });
+  const rawDepts = Array.from(rawSet).filter(Boolean).sort();
+  if(!mergeSameDept){
+    return rawDepts.map(d => ({ key: d, label: d, rawMembers: [d] }));
+  }
+  const byEff = new Map();
+  rawDepts.forEach(rd => {
+    const eff = getEffectiveAdminDept(rd) || rd;
+    if(!byEff.has(eff)) byEff.set(eff, []);
+    if(!byEff.get(eff).includes(rd)) byEff.get(eff).push(rd);
+  });
+  return Array.from(byEff.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(([eff, members]) => ({
+    key: eff,
+    label: members.length > 1 || (members.length === 1 && members[0] !== eff)
+      ? `${eff} (${members.join(", ")})`
+      : eff,
+    rawMembers: members
+  }));
+}
+
+function bukaModalExportExcelRingkasan(){
+  const modal = document.getElementById("modalExportExcelRingkasan");
+  if(!modal){
+    return eksekusiExportExcelDirect({});
+  }
+  const selProy = document.getElementById("selExportExcelProyek");
+  const curProy = (document.getElementById("fProyek") && document.getElementById("fProyek").value) || "";
+  if(selProy){
+    const proyeks = getExpTplAllProyeks().sort();
+    selProy.innerHTML = '<option value="">Semua Proyek &amp; Site</option>' +
+      proyeks.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+    selProy.value = curProy && proyeks.includes(curProy) ? curProy : "";
+  }
+  const chkMerge = document.getElementById("chkExportExcelMergeSameDept");
+  if(chkMerge) chkMerge.checked = true;
+
+  const curDept = (document.getElementById("fDept") && document.getElementById("fDept").value) || "";
+  const opts = getExportExcelDepartmentOptions(true);
+  exportExcelSelectedDepts.clear();
+  if(curDept){
+    opts.forEach(o => {
+      if(o.key === curDept || o.rawMembers.includes(curDept)) exportExcelSelectedDepts.add(o.key);
+    });
+  } else {
+    opts.forEach(o => {
+      const hasSub = submissions.some(s => o.rawMembers.includes(s.departemen));
+      if(hasSub) exportExcelSelectedDepts.add(o.key);
+    });
+    if(exportExcelSelectedDepts.size === 0){
+      opts.forEach(o => exportExcelSelectedDepts.add(o.key));
+    }
+  }
+
+  renderExportExcelDeptCheckboxes();
+  modal.style.display = "block";
+  modal.setAttribute("aria-hidden", "false");
+}
+
+function tutupModalExportExcelRingkasan(){
+  const modal = document.getElementById("modalExportExcelRingkasan");
+  if(modal){
+    modal.style.display = "none";
+    modal.setAttribute("aria-hidden", "true");
+  }
+}
+
+function renderExportExcelDeptCheckboxes(){
+  const wrap = document.getElementById("wrapExportExcelDeptCheckboxes");
+  const countEl = document.getElementById("exportExcelDeptSelectedCount");
+  const chkMerge = document.getElementById("chkExportExcelMergeSameDept");
+  const mergeSameDept = chkMerge ? !!chkMerge.checked : true;
+  const selProy = document.getElementById("selExportExcelProyek");
+  const filterProyek = selProy ? selProy.value : "";
+
+  const opts = getExportExcelDepartmentOptions(mergeSameDept);
+  const validKeys = new Set(opts.map(o => o.key));
+  const nextSelected = new Set();
+  exportExcelSelectedDepts.forEach(k => {
+    if(validKeys.has(k)) nextSelected.add(k);
+    else {
+      opts.forEach(o => {
+        if(o.rawMembers.includes(k) || getEffectiveAdminDept(k) === o.key) nextSelected.add(o.key);
+      });
+    }
+  });
+  exportExcelSelectedDepts = nextSelected;
+  if(countEl) countEl.textContent = `${exportExcelSelectedDepts.size} / ${opts.length}`;
+
+  if(wrap){
+    wrap.innerHTML = opts.map(o => {
+      const matchingSubs = submissions.filter(s => {
+        const okD = o.rawMembers.includes(s.departemen) || (mergeSameDept && getEffectiveAdminDept(s.departemen) === o.key);
+        const okP = !filterProyek || (s.proyek || "") === filterProyek;
+        return okD && okP;
+      });
+      let sumRp = 0;
+      matchingSubs.forEach(s => {
+        (s.items || []).forEach(it => { if(!it.skipped) sumRp += Number(it.total) || 0; });
+      });
+      const isChecked = exportExcelSelectedDepts.has(o.key);
+      return `
+        <label style="display:flex;flex-direction:column;gap:3px;padding:8px 10px;border:1px solid ${isChecked ? "#16a34a" : "#e2e8f0"};border-radius:8px;background:${isChecked ? "#f0fdf4" : "#f8fafc"};cursor:pointer;font-size:.81rem;margin:0;text-transform:none;letter-spacing:0;">
+          <span style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="display:flex;align-items:center;gap:7px;min-width:0;font-weight:${isChecked ? "700" : "600"};color:#0f172a;">
+              <input type="checkbox" class="exp-excel-dept-chk" data-key="${escapeHtml(o.key)}" ${isChecked ? "checked" : ""} style="width:auto;margin:0;">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(o.label)}">${escapeHtml(o.label)}</span>
+            </span>
+            <span class="badge-count-pill" style="font-size:.69rem;background:${matchingSubs.length > 0 ? "#dcfce7" : "#e2e8f0"};color:${matchingSubs.length > 0 ? "#166534" : "#64748b"};">${matchingSubs.length} form</span>
+          </span>
+          <span style="padding-left:22px;font-size:.75rem;color:${sumRp > 0 ? "#047857" : "var(--muted)"};font-weight:600;">Rp ${fmtRp(sumRp)}</span>
+        </label>
+      `;
+    }).join("");
+    wrap.querySelectorAll(".exp-excel-dept-chk").forEach(cb => {
+      cb.addEventListener("change", () => {
+        const k = cb.getAttribute("data-key");
+        if(!k) return;
+        if(cb.checked) exportExcelSelectedDepts.add(k);
+        else exportExcelSelectedDepts.delete(k);
+        renderExportExcelDeptCheckboxes();
+      });
+    });
+  }
+  updateExportExcelRingkasanPreview();
+}
+
+function selectExportExcelDepts(mode){
+  const chkMerge = document.getElementById("chkExportExcelMergeSameDept");
+  const mergeSameDept = chkMerge ? !!chkMerge.checked : true;
+  const selProy = document.getElementById("selExportExcelProyek");
+  const filterProyek = selProy ? selProy.value : "";
+  const opts = getExportExcelDepartmentOptions(mergeSameDept);
+  exportExcelSelectedDepts.clear();
+  if(mode === "all"){
+    opts.forEach(o => exportExcelSelectedDepts.add(o.key));
+  } else if(mode === "filled"){
+    opts.forEach(o => {
+      const hasSub = submissions.some(s => {
+        const okD = o.rawMembers.includes(s.departemen) || (mergeSameDept && getEffectiveAdminDept(s.departemen) === o.key);
+        const okP = !filterProyek || (s.proyek || "") === filterProyek;
+        return okD && okP;
+      });
+      if(hasSub) exportExcelSelectedDepts.add(o.key);
+    });
+  } else if(mode === "dashboard"){
+    const curD = (document.getElementById("fDept") && document.getElementById("fDept").value) || "";
+    const curP = (document.getElementById("fProyek") && document.getElementById("fProyek").value) || "";
+    if(selProy) selProy.value = curP;
+    if(curD){
+      opts.forEach(o => {
+        if(o.key === curD || o.rawMembers.includes(curD)) exportExcelSelectedDepts.add(o.key);
+      });
+    } else {
+      opts.forEach(o => exportExcelSelectedDepts.add(o.key));
+    }
+  }
+  renderExportExcelDeptCheckboxes();
+}
+
+function updateExportExcelRingkasanPreview(){
+  const sumEl = document.getElementById("exportExcelLiveSummary");
+  const btn = document.getElementById("btnConfirmExportExcelRingkasan");
+  const chkMerge = document.getElementById("chkExportExcelMergeSameDept");
+  const mergeSameDept = chkMerge ? !!chkMerge.checked : true;
+  const selProy = document.getElementById("selExportExcelProyek");
+  const filterProyek = selProy ? selProy.value : "";
+  const opts = getExportExcelDepartmentOptions(mergeSameDept);
+  const pickedOpts = opts.filter(o => exportExcelSelectedDepts.has(o.key));
+  const rawPickedSet = new Set();
+  pickedOpts.forEach(o => o.rawMembers.forEach(m => rawPickedSet.add(m)));
+
+  const matchedSubs = submissions.filter(s => {
+    const okD = rawPickedSet.has(s.departemen) || (mergeSameDept && exportExcelSelectedDepts.has(getEffectiveAdminDept(s.departemen)));
+    const okP = !filterProyek || (s.proyek || "") === filterProyek;
+    return okD && okP;
+  });
+  let purchaseTotal = 0;
+  matchedSubs.forEach(s => {
+    (s.items || []).forEach(it => { if(!it.skipped) purchaseTotal += Number(it.total) || 0; });
+  });
+  const assetDep = computeAdminAssetDepreciation(matchedSubs);
+  const grandTotal = purchaseTotal + (assetDep.total_dep_annual || 0);
+
+  if(btn) btn.disabled = pickedOpts.length === 0;
+  if(sumEl){
+    if(pickedOpts.length === 0){
+      sumEl.innerHTML = `<span class="err-msg">⚠️ Centang minimal 1 departemen untuk mengekspor Ringkasan Excel.</span>`;
+    } else {
+      sumEl.innerHTML =
+        `<strong>Ringkasan Data yang Akan Diekspor:</strong><br>` +
+        `&bull; <b>${pickedOpts.length} Departemen Terpilih:</b> ${escapeHtml(pickedOpts.map(o => o.key).join(", "))}<br>` +
+        `&bull; <b>Filter Proyek:</b> ${escapeHtml(filterProyek || "Semua Proyek")} &bull; <b>Total Form Kuesioner:</b> ${matchedSubs.length} pengisian<br>` +
+        `&bull; <b>Belanja Item &amp; Jasa:</b> Rp ${fmtRp(purchaseTotal)} + <b>Depresiasi:</b> Rp ${fmtRp(assetDep.total_dep_annual || 0)} = <b>Total Rp ${fmtRp(grandTotal)}</b>`;
+    }
+  }
+}
+
+async function eksekusiExportExcelRingkasan(){
+  const chkMerge = document.getElementById("chkExportExcelMergeSameDept");
+  const mergeSameDept = chkMerge ? !!chkMerge.checked : true;
+  const selProy = document.getElementById("selExportExcelProyek");
+  const filterProyek = selProy ? selProy.value : "";
+  const opts = getExportExcelDepartmentOptions(mergeSameDept);
+  const pickedOpts = opts.filter(o => exportExcelSelectedDepts.has(o.key));
+  if(pickedOpts.length === 0){
+    alert("Centang minimal 1 departemen terlebih dahulu.");
+    return;
+  }
+  const rawPicked = [];
+  pickedOpts.forEach(o => {
+    o.rawMembers.forEach(m => { if(!rawPicked.includes(m)) rawPicked.push(m); });
+  });
+  tutupModalExportExcelRingkasan();
+  await eksekusiExportExcelDirect({
+    depts: rawPicked,
+    proyek: filterProyek,
+    mergeSameDept,
+    allSelected: pickedOpts.length === opts.length,
+    pickedLabels: pickedOpts.map(o => o.key)
+  });
+}
+
+async function eksekusiExportExcelDirect(directOpts){
+  const o = directOpts && typeof directOpts === "object" ? directOpts : {};
+  const d = o.dept !== undefined ? o.dept : document.getElementById("fDept").value;
+  const p = o.proyek !== undefined ? o.proyek : document.getElementById("fProyek").value;
   const qs = new URLSearchParams();
-  if(d) qs.set("dept", d);
+  if(Array.isArray(o.depts) && o.depts.length > 0 && !o.allSelected){
+    qs.set("depts", JSON.stringify(o.depts));
+  } else if(d && !Array.isArray(o.depts)){
+    qs.set("dept", d);
+  }
   if(p) qs.set("proyek", p);
+  if(o.mergeSameDept === false) qs.set("merge_dept", "0");
+  else qs.set("merge_dept", "1");
   qs.set("_t", String(Date.now()));
   const url = "/api/export-excel?" + qs.toString();
   try{
-    let res = await fetch(url);
+    const res = await fetch(url);
     if(res.status === 401){
       window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
       return;
@@ -2837,7 +3654,10 @@ async function exportExcel(){
     const blob = await res.blob();
     const dlUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    const suffix = [d, p].filter(Boolean).join("_").replace(/[^a-zA-Z0-9_-]+/g, "_");
+    const deptLabelPart = Array.isArray(o.pickedLabels) && o.pickedLabels.length > 0 && !o.allSelected
+      ? (o.pickedLabels.length <= 3 ? o.pickedLabels.join("-") : `${o.pickedLabels.length}Dept`)
+      : d;
+    const suffix = [deptLabelPart, p].filter(Boolean).join("_").replace(/[^a-zA-Z0-9_-]+/g, "_");
     a.href = dlUrl;
     a.download = "Ringkasan_Budget_2027" + (suffix ? "_" + suffix : "") + ".xlsx";
     document.body.appendChild(a);
@@ -2847,6 +3667,13 @@ async function exportExcel(){
   }catch(err){
     alert("Gagal Export Excel: " + err.message);
   }
+}
+
+async function exportExcel(directOpts){
+  if(directOpts && typeof directOpts === "object"){
+    return eksekusiExportExcelDirect(directOpts);
+  }
+  bukaModalExportExcelRingkasan();
 }
 function exportCSV(){
   window.location.href = "/api/export.csv?"+new Date().getTime();
@@ -3159,11 +3986,11 @@ function updateExpTplLiveSummary(){
   } else if(splitSheets === "by_dept"){
     formatLabel = `Multi-Sheet dipisah per Departemen (${matchedDepts.length} sheet departemen, kolom Format Kuesioner)`;
   } else if(matchedDepts.length === 1 && matchedProyeks.length === 1){
-    formatLabel = `Template Single-Proyek Kuesioner (15 kolom, 1 sheet 'Input Budget 2027') — Siap Impor Single-Proyek`;
+    formatLabel = `Template Single-Proyek Kuesioner (16 kolom, 1 sheet 'Input Budget 2027') — Siap Impor Single-Proyek`;
   } else if(matchedDepts.length === 1){
-    formatLabel = `Template Multi-Proyek Kuesioner (16 kolom: +Proyek di 'Input Budget 2027') — Siap Impor Multi-Proyek`;
+    formatLabel = `Template Multi-Proyek Kuesioner (17 kolom: +Proyek di 'Input Budget 2027') — Siap Impor Multi-Proyek`;
   } else {
-    formatLabel = `Template Multi-Departemen &amp; Proyek (17 kolom: +Departemen &amp; +Proyek di 'Input Budget 2027')`;
+    formatLabel = `Template Multi-Departemen &amp; Proyek (18 kolom: +Departemen &amp; +Proyek di 'Input Budget 2027')`;
   }
 
   const pills = matchedSubs.slice(0, 8).map(s =>
@@ -4492,11 +5319,13 @@ function buildSubmissionExportRows(list, opts){
     const filledCount = items.filter(it => !it.skipped).length;
     const activeTotal = items.reduce((sum, it) => sum + (it.skipped ? 0 : (Number(it.total) || 0)), 0);
     const skippedTotal = items.reduce((sum, it) => sum + (it.skipped ? (Number(it.total) || 0) : 0), 0);
+    const rawDeptName = String(s.departemen || "-").replace(/\s+/g, " ").trim() || "-";
+    const effDeptName = mergeSameDept ? (getEffectiveAdminDept(rawDeptName) || rawDeptName) : rawDeptName;
     return {
       no: idx + 1,
       ts: new Date(s.timestamp || 0).getTime() || 0,
       tanggal: fmtTanggal(s.timestamp),
-      departemen: String(s.departemen || "-").replace(/\s+/g, " ").trim() || "-",
+      departemen: effDeptName,
       proyek: String(s.proyek || "-").replace(/\s+/g, " ").trim() || "-",
       pengisi: String(s.nama_pengisi || "-").replace(/\s+/g, " ").trim() || "-",
       activeTotal,
@@ -5226,7 +6055,30 @@ async function konfirmasiDeleteSubmission(){
   }
 }
 
-function exportDashboardPdf(){
+function bukaModalExportPdfMode(){
+  const modal = document.getElementById("modalExportPdfMode");
+  if(!modal){
+    exportDashboardPdf({ hideRowDetails: false });
+    return;
+  }
+  modal.style.display = "block";
+  modal.setAttribute("aria-hidden", "false");
+}
+
+function tutupModalExportPdfMode(){
+  const modal = document.getElementById("modalExportPdfMode");
+  if(!modal) return;
+  modal.style.display = "none";
+  modal.setAttribute("aria-hidden", "true");
+}
+
+function eksekusiExportDashboardPdfMode(hideRowDetails){
+  tutupModalExportPdfMode();
+  exportDashboardPdf({ hideRowDetails: !!hideRowDetails });
+}
+
+function exportDashboardPdf(opts){
+  const hideRowDetails = !!(opts && opts.hideRowDetails);
   const pdf = window.BudgetPdfHelper;
   if(!pdf || typeof pdf.createA4LandscapePage !== "function"){
     showAdminToast("Modul Export PDF belum dimuat.", "error");
@@ -5420,7 +6272,7 @@ function exportDashboardPdf(){
     const dLines = pdf.wrapLines(cp, r.departemen, cols[2].w - 18, 2);
     const pLines = pdf.wrapLines(cp, r.proyek, cols[3].w - 18, mergeSameDept ? 3 : 2);
     const uLines = pdf.wrapLines(cp, r.pengisi, cols[4].w - 18, 3);
-    const lineCnt = Math.max(dLines.length, pLines.length, uLines.length, r.skippedTotal > 0 ? 2 : 1);
+    const lineCnt = Math.max(dLines.length, pLines.length, uLines.length, (!hideRowDetails && r.skippedTotal > 0) ? 2 : 1);
     const rh = Math.max(36, 16 + lineCnt * 17);
 
     if(y + rh > maxY){
@@ -5471,14 +6323,16 @@ function exportDashboardPdf(){
     uLines.forEach((ln, li) => cp.fillText(ln, x + 10, uTop + li * 17));
     x += cols[4].w;
 
-    cp.textAlign = "right";
-    cp.fillStyle = "#0f172a";
-    cp.font = `700 12px ${ff}`;
-    cp.fillText(`Rp ${fmtRp(r.activeTotal)}`, x + cols[5].w - 10, r.skippedTotal > 0 ? midY - 7 : midY);
-    if(r.skippedTotal > 0){
-      cp.fillStyle = "#dc2626";
-      cp.font = `600 10.5px ${ff}`;
-      cp.fillText(`(+Rp ${fmtRp(r.skippedTotal)} skip)`, x + cols[5].w - 10, midY + 9);
+    if(!hideRowDetails){
+      cp.textAlign = "right";
+      cp.fillStyle = "#0f172a";
+      cp.font = `700 12px ${ff}`;
+      cp.fillText(`Rp ${fmtRp(r.activeTotal)}`, x + cols[5].w - 10, r.skippedTotal > 0 ? midY - 7 : midY);
+      if(r.skippedTotal > 0){
+        cp.fillStyle = "#dc2626";
+        cp.font = `600 10.5px ${ff}`;
+        cp.fillText(`(+Rp ${fmtRp(r.skippedTotal)} skip)`, x + cols[5].w - 10, midY + 9);
+      }
     }
     x += cols[5].w;
 
@@ -5552,10 +6406,14 @@ function exportDashboardPdf(){
   }
 
   pages.push(curPg);
-  const fileName = `Ringkasan_Dashboard_Budget_2027_${new Date().toISOString().slice(0, 10)}.pdf`;
-  const pdfInfo = pdf.finalizeAndDownloadPdf(pages, fileName, `PT. Garuda Mart Indonesia • Dashboard Konsolidasi Budget 2027`, ff);
-  showAdminToast(`✅ PDF Ringkasan Dashboard (${pdfInfo.pageCount} halaman) berhasil diunduh!`, "success");
+  const fileName = `Ringkasan_Dashboard_Budget_2027${hideRowDetails ? "_Hide" : ""}_${new Date().toISOString().slice(0, 10)}.pdf`;
+  const pdfInfo = pdf.finalizeAndDownloadPdf(pages, fileName, `PT. Garuda Mart Indonesia • Dashboard Konsolidasi Budget 2027${hideRowDetails ? " (Mode Hide Rincian)" : ""}`, ff);
+  showAdminToast(`✅ PDF Ringkasan Dashboard (${hideRowDetails ? "Mode Hide Rincian, " : ""}${pdfInfo.pageCount} halaman) berhasil diunduh!`, "success");
 }
+
+window.bukaModalExportPdfMode = bukaModalExportPdfMode;
+window.tutupModalExportPdfMode = tutupModalExportPdfMode;
+window.eksekusiExportDashboardPdfMode = eksekusiExportDashboardPdfMode;
 
 window.bukaModalDeleteSubmission = bukaModalDeleteSubmission;
 window.tutupModalDeleteSubmission = tutupModalDeleteSubmission;

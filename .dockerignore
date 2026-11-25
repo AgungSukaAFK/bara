@@ -1,7 +1,6 @@
 node_modules
 .git
 .github
-.vercel
 .env
 .env.*
 *.xlsx
@@ -10,5 +9,4 @@ node_modules
 *.bat
 __pycache__
 Backup_*.json
-scripts
 CLAUDE.md

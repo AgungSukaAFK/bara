@@ -433,6 +433,33 @@ input:focus, select:focus, textarea:focus {
   box-shadow: var(--shadow-sm);
 }
 
+.kpi .box.kpi-clickable {
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+  user-select: none;
+}
+
+.kpi .box.kpi-clickable:hover,
+.kpi .box.kpi-clickable:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.16);
+  border-color: #93c5fd;
+  background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+  outline: none;
+}
+
+.kpi .box.kpi-clickable:active {
+  transform: translateY(0);
+}
+
+.kpi .kpi-hint {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin-top: 6px;
+  opacity: 0.82;
+}
+
 .kpi .v {
   font-size: 1.32rem;
   font-weight: 800;
@@ -881,6 +908,32 @@ input:focus, select:focus, textarea:focus {
 
 .purchasing-dirty-row {
   background: #fffbeb !important;
+}
+
+.purchasing-pagination-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.82rem;
+}
+
+.purchasing-pagination-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.purchasing-pagination-controls select {
+  width: auto;
+  padding: 4px 8px;
+  font-size: 0.8rem;
 }
 
 .sticky-save-bar {

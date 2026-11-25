@@ -46,7 +46,7 @@
       <button class="btn btn-indigo btn-sm" type="button" id="btnExportFormatKuesionerTop" onclick="bukaModalExportTemplateKuesioner()" title="Download Excel per Departemen / Proyek / Kombinasi sesuai format Template Impor Kuesioner">📥 Download Format Kuesioner (.xlsx)</button>
       <button class="btn btn-outline btn-sm" type="button" onclick="exportCSV()">📄 Export CSV</button>
       <button class="btn btn-primary btn-sm" type="button" id="btnExportDashboardJpg" onclick="exportDaftarPengisianJpg()">🖼️ Export Ringkasan + Grafik (.jpg)</button>
-      <button class="btn btn-rose btn-sm" type="button" id="btnExportDashboardPdf" onclick="exportDashboardPdf()">📕 Export Ringkasan + Grafik (.pdf)</button>
+      <button class="btn btn-rose btn-sm" type="button" id="btnExportDashboardPdf" onclick="bukaModalExportPdfMode()">📕 Export Ringkasan + Grafik (.pdf)</button>
       <button class="btn btn-amber btn-sm" type="button" onclick="bukaModalSyncGl()">🔄 Lengkapi / Sinkronkan Data GL</button>
       <button class="btn btn-primary btn-sm" type="button" onclick="bukaModalUpdateNoSumber()">🧾 Update No. Sumber</button>
       <button class="btn btn-indigo btn-sm" type="button" onclick="bukaModalGlMaster()">📚 Master Akun GL</button>
@@ -107,14 +107,14 @@
         <h3 style="margin:0;">📋 Daftar Pengisian Kuesioner</h3>
         <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px;">
           <label for="chkExportSubMergeDept" style="margin:0; display:inline-flex; align-items:center; gap:6px; font-size:.82rem; font-weight:600; text-transform:none; letter-spacing:0; color:var(--text); cursor:pointer;">
-            <input type="checkbox" id="chkExportSubMergeDept" checked style="width:auto; margin:0;"> Gabungkan Dept yg Sama
+            <input type="checkbox" id="chkExportSubMergeDept" checked style="width:auto; margin:0;" onchange="renderTabelSubmission()"> Gabungkan Dept yg Sama
           </label>
           <label for="chkExportSubIncludeMissing" style="margin:0; display:inline-flex; align-items:center; gap:6px; font-size:.82rem; font-weight:600; text-transform:none; letter-spacing:0; color:var(--text); cursor:pointer;">
             <input type="checkbox" id="chkExportSubIncludeMissing" style="width:auto; margin:0;"> Sertakan yg Belum Mengisi
           </label>
           <button class="btn btn-indigo btn-sm" type="button" id="btnExportFormatKuesionerCard" onclick="bukaModalExportTemplateKuesioner()" title="Download Excel per Departemen / Proyek / Multi-Proyek sesuai format Template Impor Kuesioner">📥 Download Format Kuesioner (.xlsx)</button>
           <button class="btn btn-primary btn-sm" type="button" id="btnExportSubJpg" onclick="exportDaftarPengisianJpg()">🖼️ Export Ringkasan + Grafik (.jpg)</button>
-          <button class="btn btn-rose btn-sm" type="button" id="btnExportSubPdf" onclick="exportDashboardPdf()">📕 Export Ringkasan + Grafik (.pdf)</button>
+          <button class="btn btn-rose btn-sm" type="button" id="btnExportSubPdf" onclick="bukaModalExportPdfMode()">📕 Export Ringkasan + Grafik (.pdf)</button>
         </div>
       </div>
       <div class="admin-table">
@@ -213,7 +213,7 @@
 
 </div>
 
-<div id="modalShowSubmission" class="modal" aria-hidden="true">
+<div id="modalShowSubmission" class="modal" aria-hidden="true" style="z-index:1050;">
   <div class="modal-content modal-history" role="dialog" aria-modal="true" aria-labelledby="judulShowSubmission">
     <div class="modal-header">
       <h3 id="judulShowSubmission">📄 Detail Pengisian Kuesioner</h3>
@@ -817,6 +817,85 @@
     <div class="modal-footer">
       <button class="btn btn-outline" type="button" onclick="tutupModalExportTemplateKuesioner()">Batal</button>
       <button class="btn btn-success" type="button" id="btnConfirmExportKuesioner" onclick="eksekusiExportTemplateKuesioner()">📥 Download Excel Format Kuesioner</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalExportPdfMode" class="modal" aria-hidden="true" style="z-index:1270;">
+  <div class="modal-content" style="max-width:520px; width:94vw; height:auto; margin:10vh auto;" role="dialog" aria-modal="true" aria-labelledby="judulExportPdfMode">
+    <div class="modal-header">
+      <h3 id="judulExportPdfMode">📕 Pilih Mode Export PDF Ringkasan</h3>
+      <button class="close" type="button" aria-label="Tutup" onclick="tutupModalExportPdfMode()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:18px 20px;">
+      <p class="muted" style="margin:0 0 14px 0; font-size:.86rem;">
+        Pilih apakah rincian angka per departemen / proyek pada tabel Daftar Pengisian ditampilkan lengkap atau disembunyikan (hanya Total Akhir yang tampil).
+      </p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button type="button" class="btn btn-primary" style="text-align:left; padding:12px 14px; display:flex; flex-direction:column; gap:2px;" onclick="eksekusiExportDashboardPdfMode(false)">
+          <span style="font-weight:800; font-size:.94rem;">👁️ Mode Lengkap (Tampilkan Semua Angka)</span>
+          <span style="font-size:.78rem; opacity:.9; font-weight:500;">Menampilkan rincian nominal angka pada setiap baris departemen/proyek dan total keseluruhan.</span>
+        </button>
+        <button type="button" class="btn btn-rose" style="text-align:left; padding:12px 14px; display:flex; flex-direction:column; gap:2px;" onclick="eksekusiExportDashboardPdfMode(true)">
+          <span style="font-weight:800; font-size:.94rem;">🙈 Mode Hide Rincian Angka (Hanya Total)</span>
+          <span style="font-size:.78rem; opacity:.92; font-weight:500;">Menyembunyikan angka Total / Tahun per baris; total keseluruhan dan ringkasan tetap tampil.</span>
+        </button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" type="button" onclick="tutupModalExportPdfMode()">Batal</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Pilih / Ceklis Departemen Sebelum Export Excel Ringkasan -->
+<div id="modalExportExcelRingkasan" class="modal" aria-hidden="true" style="z-index:1275;">
+  <div class="modal-content modal-history" role="dialog" aria-modal="true" aria-labelledby="judulExportExcelRingkasan" style="max-width:780px; width:95vw; height:auto; margin:6vh auto;">
+    <div class="modal-header">
+      <h3 id="judulExportExcelRingkasan">⬇️ Pilih Departemen untuk Export Excel Ringkasan</h3>
+      <button class="close" type="button" aria-label="Tutup" onclick="tutupModalExportExcelRingkasan()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:18px 20px;">
+      <p class="muted" style="margin:0 0 12px 0; font-size:.86rem;">
+        Centang <b>Departemen</b> mana saja yang datanya ingin diambil dan diekspor ke dalam file Excel Ringkasan Budget 2027 (<code>.xlsx</code>).
+      </p>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:12px; background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:12px;">
+        <div>
+          <label for="selExportExcelProyek" style="display:block; font-weight:700; font-size:.82rem; color:var(--primary-dark); margin-bottom:5px;">📍 Filter Proyek / Site</label>
+          <select id="selExportExcelProyek" onchange="renderExportExcelDeptCheckboxes()" style="width:100%; padding:6px 10px; font-size:.84rem;">
+            <option value="">Semua Proyek &amp; Site</option>
+          </select>
+        </div>
+        <div style="display:flex; align-items:center;">
+          <label for="chkExportExcelMergeSameDept" style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:.83rem; font-weight:600; margin:0; text-transform:none; letter-spacing:0;">
+            <input type="checkbox" id="chkExportExcelMergeSameDept" checked onchange="renderExportExcelDeptCheckboxes()" style="width:auto; margin:0;">
+            <span>🔗 Gabungkan Departemen yang Sama sesuai Setting (contoh: GA, GA-BUILDING, GA-EXPEDITOR &rarr; GA)</span>
+          </label>
+        </div>
+      </div>
+
+      <div style="border:1px solid var(--border); border-radius:10px; padding:12px 14px; background:#fff; margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <strong style="font-size:.85rem; color:var(--primary-dark);">🏢 Tandai Departemen yang Diambil Datanya (<span id="exportExcelDeptSelectedCount">0</span> dipilih):</strong>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-xs" onclick="selectExportExcelDepts('filled')">🟢 Yg Sudah Mengisi</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="selectExportExcelDepts('all')">✅ Pilih Semua</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="selectExportExcelDepts('dashboard')">🎯 Ikuti Filter Dashboard</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="selectExportExcelDepts('none')">❌ Kosongkan</button>
+          </div>
+        </div>
+        <div id="wrapExportExcelDeptCheckboxes" style="max-height:260px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:8px;"></div>
+      </div>
+
+      <div id="exportExcelLiveSummary" class="price-global-match" style="margin-top:0; font-size:.84rem;"></div>
+    </div>
+    <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <a href="settings.html#cardSettingDepartemen" class="btn btn-outline btn-sm" style="text-decoration:none;">⚙️ Atur Gabungan Departemen Sama</a>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-outline" type="button" onclick="tutupModalExportExcelRingkasan()">Batal</button>
+        <button class="btn btn-success" type="button" id="btnConfirmExportExcelRingkasan" onclick="eksekusiExportExcelRingkasan()">⬇️ Download Ringkasan Excel (.xlsx)</button>
+      </div>
     </div>
   </div>
 </div>
