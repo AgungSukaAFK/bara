@@ -6994,6 +6994,97 @@ async function handleRequestInner(req, res) {
     return;
   }
 
+  // --- API: data Generate PowerPoint per departemen (read-only) ---
+  // Akun mengikuti dept_akun_map departemen terpilih; angka 2027 dari pengisian departemen tsb
+  // (termasuk alias dept); referensi 2026 dari master data akun (bgt_ytd_2026 & actual Q1).
+  if (url === "/api/ppt/department-data" && req.method === "GET") {
+    const query = new URL(req.url, "http://localhost").searchParams;
+    const departemen = String(query.get("departemen") || "").trim();
+    if (!settings.departemen.includes(departemen)) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Departemen tidak terdaftar." }));
+      return;
+    }
+    const akunMaster = {};
+    AKUN.forEach(function (a) { akunMaster[a.nama] = a; });
+    const deptAkunNames = Array.isArray(settings.dept_akun_map[departemen]) ? settings.dept_akun_map[departemen] : [];
+    const sumArr = function (arr) { return (Array.isArray(arr) ? arr : []).reduce(function (s, v) { return s + toNum(v); }, 0); };
+    const buildAkunInfo = function (nama) {
+      const a = akunMaster[nama] || {};
+      const gl = resolveAccountGl(nama, departemen);
+      return {
+        nama: nama,
+        kategori: a.kategori || "Lainnya",
+        no_akun: gl.no_akun || a.no_akun || "",
+        tipe_akun: getDeptSpecificTipeAkun(nama, departemen, String(gl.tipe_akun || a.tipe_akun || "").trim()),
+        budget_2026: toNum(a.bgt_ytd_2026),
+        actual_q1_2026: sumArr(a.actual2026_q1),
+        in_dept_map: deptAkunNames.includes(nama)
+      };
+    };
+    const deptSubs = submissions.filter(function (s) {
+      return s.departemen === departemen || resolveEffectiveDeptServer(s.departemen, true) === departemen;
+    });
+    const akunInfo = {};
+    deptAkunNames.forEach(function (n) { akunInfo[n] = buildAkunInfo(n); });
+    const subsOut = deptSubs.map(function (s) {
+      const asset = computeAssetAndDepreciationSummary([s]);
+      return {
+        departemen_asli: s.departemen,
+        proyek: s.proyek || "-",
+        nama_pengisi: s.nama_pengisi || "",
+        updated_at: s.updated_at || s.timestamp || "",
+        asset: {
+          peralatan_kerja: { asset_total: asset.peralatan_kerja.asset_total, non_asset_total: asset.peralatan_kerja.non_asset_total, asset_count: asset.peralatan_kerja.asset_count, dep_akun: asset.peralatan_kerja.dep_akun },
+          perlengkapan_kantor: { asset_total: asset.perlengkapan_kantor.asset_total, non_asset_total: asset.perlengkapan_kantor.non_asset_total, asset_count: asset.perlengkapan_kantor.asset_count, dep_akun: asset.perlengkapan_kantor.dep_akun }
+        },
+        items: (s.items || []).map(function (it) {
+          if (!akunInfo[it.akun]) akunInfo[it.akun] = buildAkunInfo(it.akun);
+          return {
+            akun: it.akun,
+            skipped: !!it.skipped,
+            monthly: MONTH_KEYS.map(function (k) { return it.skipped ? 0 : toNum(it[k]); }),
+            total: it.skipped ? 0 : toNum(it.total),
+            details: it.skipped ? [] : (Array.isArray(it.detail_items) ? it.detail_items : []).map(function (di) {
+              const lineTotal = computeDetailLineTotalServer(di);
+              const mult = di.bulan === "setiap_bulan" ? 12 : 1;
+              return {
+                nama: String(di.nama || "").trim(),
+                keterangan: String(di.keterangan || "").trim(),
+                qty: toNum(di.qty) * mult,
+                satuan: String(di.satuan || "").trim(),
+                harga: toNum(di.harga),
+                bulan: di.bulan || "",
+                total: lineTotal * mult,
+                nama_pihak: String(di.nama_pihak || "").trim(),
+                asset_type: getAssetIdentity(it.akun, di.harga) || ""
+              };
+            }).filter(function (d) { return d.nama || d.total > 0; })
+          };
+        })
+      };
+    });
+    const activeProyek = (settings.active_combinations || [])
+      .filter(function (c) { return c && c.dept === departemen; })
+      .map(function (c) { return c.proyek; });
+    const company = getCompanyInfo(req.user && req.user.company);
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({
+      generated_at: new Date().toISOString(),
+      company: { code: company.code, name: company.name },
+      departemen: departemen,
+      months: MONTH_LABELS,
+      proyek_list: Array.isArray(settings.dept_proyek_map[departemen]) ? settings.dept_proyek_map[departemen] : [],
+      active_proyek: activeProyek,
+      dept_akun: deptAkunNames,
+      akun: Object.values(akunInfo),
+      asset_threshold: getAssetThreshold(),
+      depreciation_years: getDepreciationYears(),
+      submissions: subsOut
+    }));
+    return;
+  }
+
   // --- API: export CSV ---
   function expandItemDetailsForExport(it) {
     const out = [];
@@ -10163,7 +10254,7 @@ async function handleRequestInner(req, res) {
     return;
   }
   const ext = path.extname(filePath).toLowerCase();
-  const mime = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png" };
+  const mime = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml" };
 
   fs.readFile(filePath, function (err, content) {
     if (err) {
