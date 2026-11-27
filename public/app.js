@@ -39,7 +39,13 @@ let autoSaveInProgress = false;
 let activeAutoSavePromise = null;
 let autoSaveDebounceTimer = null;
 const DRAFT_STORAGE_PREFIX = "budget2027_draft_v1::";
-const LAST_SELECTION_KEY = "budget2027_last_selection_v1";
+const LAST_SELECTION_KEY_BASE = "budget2027_last_selection_v1";
+// Company aktif (dari sesi server). Draft lokal & pilihan terakhir dipisah per company,
+// agar draft GMI tidak ikut terbaca saat login sebagai GIS di browser yang sama.
+let draftCompanyCode = "";
+function getLastSelectionKey(){
+  return LAST_SELECTION_KEY_BASE + "::" + (draftCompanyCode || "_");
+}
 const SYNC_EVENT_KEY = "budget2027_last_sync_event";
 let syncBroadcastChannel = null;
 try{
@@ -457,8 +463,10 @@ Promise.all([
   fetch("/api/settings", { cache: "no-store" }).then(r=>r.json()),
   fetch("/api/gl-master", { cache: "no-store" }).then(r=>r.ok ? r.json() : null).catch(()=>null),
   fetch("/api/security", { cache: "no-store" }).then(r=>r.ok ? r.json() : { password_enabled: false }).catch(()=>({ password_enabled: false })),
-  fetch("/api/kuesioner/access-status", { cache: "no-store", headers: initialAccessHeaders }).then(r=>r.ok ? r.json() : null).catch(()=>null)
-]).then(([akunResp, deptResp, proyekResp, settingsResp, glResp, secResp, accessResp])=>{
+  fetch("/api/kuesioner/access-status", { cache: "no-store", headers: initialAccessHeaders }).then(r=>r.ok ? r.json() : null).catch(()=>null),
+  fetch("/api/auth/me", { cache: "no-store" }).then(r=>r.ok ? r.json() : null).catch(()=>null)
+]).then(([akunResp, deptResp, proyekResp, settingsResp, glResp, secResp, accessResp, meResp])=>{
+  draftCompanyCode = String((meResp && meResp.user && meResp.user.company) || "").trim().toUpperCase();
   securityEnabled = !!(secResp && secResp.password_enabled);
   akunData = Array.isArray(akunResp) ? akunResp : [];
   deptList = Array.isArray(deptResp) ? deptResp : [];
@@ -504,13 +512,17 @@ function setAutoSaveStatus(text, isOk){
 }
 
 function getDraftKey(departemen, proyek){
-  return DRAFT_STORAGE_PREFIX + departemen + "::" + proyek;
+  return DRAFT_STORAGE_PREFIX + (draftCompanyCode || "_") + "::" + departemen + "::" + proyek;
 }
 
 function readLocalDraft(departemen, proyek){
-  if(!departemen || !proyek) return null;
+  if(!departemen || !proyek || !draftCompanyCode) return null;
   try{
-    const raw = localStorage.getItem(getDraftKey(departemen, proyek));
+    let raw = localStorage.getItem(getDraftKey(departemen, proyek));
+    // Draft lama (sebelum multicompany, kunci tanpa company) adalah milik GMI.
+    if(!raw && draftCompanyCode === "GMI"){
+      raw = localStorage.getItem(DRAFT_STORAGE_PREFIX + departemen + "::" + proyek);
+    }
     return raw ? JSON.parse(raw) : null;
   }catch(_e){
     return null;
@@ -521,9 +533,9 @@ function saveLocalDraft(markDirty){
   const departemen = document.getElementById("departemen").value.trim();
   const proyek = document.getElementById("proyek").value.trim();
   if(markDirty !== false) hasUnsavedChanges = true;
-  if(!departemen) return;
+  if(!departemen || !draftCompanyCode) return;
   try{
-    localStorage.setItem(LAST_SELECTION_KEY, JSON.stringify({departemen, proyek}));
+    localStorage.setItem(getLastSelectionKey(), JSON.stringify({departemen, proyek}));
     if(!proyek) return;
     const draft = {
       departemen,
@@ -592,7 +604,7 @@ function initDropdowns(){
   } else {
     let savedSel = null;
     try{
-      savedSel = JSON.parse(localStorage.getItem(LAST_SELECTION_KEY) || "null");
+      savedSel = JSON.parse(localStorage.getItem(getLastSelectionKey()) || "null");
     }catch(_e){}
     if(savedSel && savedSel.departemen && deptList.includes(savedSel.departemen)){
       deptSel.value = savedSel.departemen;
@@ -760,7 +772,7 @@ async function loadSelectedSubmission(loadOpts){
   if(selectedSubmissionKey && selectedSubmissionKey !== key) resetSubmissionForm(true);
   selectedSubmissionKey = key;
   try{
-    localStorage.setItem(LAST_SELECTION_KEY, JSON.stringify({departemen, proyek}));
+    localStorage.setItem(getLastSelectionKey(), JSON.stringify({departemen, proyek}));
   }catch(_e){}
   const requestId = ++submissionLoadRequestId;
   const status = document.getElementById("statusSubmission");
