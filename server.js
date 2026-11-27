@@ -10293,9 +10293,103 @@ async function handleRequestInner(req, res) {
   });
 }
 
+// Jalankan fn untuk satu company di dalam lock yang sama dengan request biasa (tanpa objek response).
+function runWithCompanyTask(code, fn) {
+  const prev = companyLockTail;
+  let release;
+  companyLockTail = new Promise(function (resolve) { release = resolve; });
+  return prev.then(async function () {
+    const timer = setTimeout(release, COMPANY_LOCK_MAX_MS);
+    try {
+      activateCompany(code);
+      return await fn();
+    } finally {
+      clearTimeout(timer);
+      release();
+    }
+  });
+}
+
+// Total pengajuan per departemen (aturan sama dengan /api/summary: item skipped tidak dihitung).
+// Dikelompokkan per nama departemen asli + nama efektif (alias) agar klien bisa mencocokkan keduanya.
+function computeDeptTotalsForBara() {
+  const byDept = {};
+  submissions.forEach(function (s) {
+    const raw = String(s.departemen || "").replace(/\s+/g, " ").trim();
+    if (!raw) return;
+    const eff = resolveEffectiveDeptServer(raw, true) || raw;
+    const row = byDept[raw] || (byDept[raw] = { departemen: raw, efektif: eff, total: 0, item_count: 0, _akun: new Set(), _proyek: new Set() });
+    (s.items || []).forEach(function (it) {
+      if (it.skipped) return;
+      row.total += Number(it.total) || 0;
+      row.item_count += 1;
+      if (it.akun) row._akun.add(it.akun);
+    });
+    if (s.proyek) row._proyek.add(s.proyek);
+  });
+  return Object.values(byDept).map(function (r) {
+    return { departemen: r.departemen, efektif: r.efektif, total: r.total, item_count: r.item_count, akun_count: r._akun.size, proyek_count: r._proyek.size };
+  }).sort(function (a, b) { return b.total - a.total; });
+}
+
+// --- API: ringkasan budget per departemen untuk Dashboard Smart BARA (read-only, tanpa sesi Budget) ---
+// Dipanggil bara.lourdes.cloud dengan access token Supabase user. Akses & company divalidasi sama seperti SSO;
+// akun LOURDES mendapat data GMI dan GIS sekaligus. Tidak membuat / mengubah sesi Budget.
+function handleBaraDeptTotals(req, res) {
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  res.setHeader("Cache-Control", "no-store");
+  const send = function (status, obj) {
+    if (res.writableEnded) return;
+    res.writeHead(status, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(obj));
+  };
+  if (!isSameOriginRequest(req)) return send(403, { error: "Permintaan ditolak (origin tidak sah)." });
+  return new Promise(function (resolve) {
+    let body = "";
+    let tooLarge = false;
+    req.on("data", function (c) {
+      body += c;
+      if (body.length > 32 * 1024) { tooLarge = true; req.destroy(); }
+    });
+    req.on("error", function () { resolve(); });
+    req.on("end", async function () {
+      try {
+        if (tooLarge) return;
+        let d = {};
+        try { d = JSON.parse(body || "{}"); } catch (_) {}
+        const authResult = await db.authenticateAccessToken(d.access_token, "");
+        const companies = authResult.ok ? authResult.allowed_companies
+          : (authResult.code === "choose_company" ? authResult.companies : null);
+        if (!companies || !companies.length) {
+          return send(authResult.status || 403, { error: authResult.error || "Akun tidak memiliki akses Budget.", companies: [] });
+        }
+        const result = [];
+        for (let i = 0; i < companies.length; i++) {
+          const code = companies[i];
+          if (!COMPANIES[code]) continue;
+          const rows = await runWithCompanyTask(code, async function () {
+            await loadDatabaseState({ settings: true, submissions: true }, false);
+            return computeDeptTotalsForBara();
+          });
+          result.push({ company: code, company_name: getCompanyInfo(code).name, by_dept: rows });
+        }
+        send(200, { generated_at: new Date().toISOString(), companies: result });
+      } catch (e) {
+        console.error("[bara dept-totals]", e && e.stack || e);
+        send(500, { error: "Gagal memuat data budget departemen." });
+      } finally {
+        resolve();
+      }
+    });
+  });
+}
+
 // Pintu masuk: request data (/api/* selain health & auth) berjalan di dalam lock company user.
 async function handleRequest(req, res) {
   const rawUrl = String(req.url || "").split("?")[0];
+  if (rawUrl === "/api/bara/dept-totals" && req.method === "POST") return handleBaraDeptTotals(req, res);
   const needsCompanyState = rawUrl.startsWith("/api/") && rawUrl !== "/api/health" && !rawUrl.startsWith("/api/auth/");
   const user = needsCompanyState ? getSessionUser(req) : null;
   if (!user) return handleRequestInner(req, res); // tanpa sesi: inner membalas 401 / statis / login
