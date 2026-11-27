@@ -411,7 +411,7 @@ async function unlockKuesionerDenganPasswordAdmin(){
   if(errEl) errEl.textContent = "";
   if(btn) btn.disabled = true;
   try{
-    const res = await fetch("/api/kuesioner/admin-unlock", {
+    const res = await fetch("api/kuesioner/admin-unlock", {
       method: "POST",
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
@@ -457,14 +457,14 @@ function kunciKembaliKuesioner(){
 
 const initialAccessHeaders = adminAuthorization ? { Authorization: adminAuthorization } : undefined;
 Promise.all([
-  fetch("/api/akun", { cache: "no-store" }).then(r=>r.json()),
-  fetch("/api/departemen", { cache: "no-store" }).then(r=>r.json()),
-  fetch("/api/proyek", { cache: "no-store" }).then(r=>r.json()),
-  fetch("/api/settings", { cache: "no-store" }).then(r=>r.json()),
-  fetch("/api/gl-master", { cache: "no-store" }).then(r=>r.ok ? r.json() : null).catch(()=>null),
-  fetch("/api/security", { cache: "no-store" }).then(r=>r.ok ? r.json() : { password_enabled: false }).catch(()=>({ password_enabled: false })),
-  fetch("/api/kuesioner/access-status", { cache: "no-store", headers: initialAccessHeaders }).then(r=>r.ok ? r.json() : null).catch(()=>null),
-  fetch("/api/auth/me", { cache: "no-store" }).then(r=>r.ok ? r.json() : null).catch(()=>null)
+  fetch("api/akun", { cache: "no-store" }).then(r=>r.json()),
+  fetch("api/departemen", { cache: "no-store" }).then(r=>r.json()),
+  fetch("api/proyek", { cache: "no-store" }).then(r=>r.json()),
+  fetch("api/settings", { cache: "no-store" }).then(r=>r.json()),
+  fetch("api/gl-master", { cache: "no-store" }).then(r=>r.ok ? r.json() : null).catch(()=>null),
+  fetch("api/security", { cache: "no-store" }).then(r=>r.ok ? r.json() : { password_enabled: false }).catch(()=>({ password_enabled: false })),
+  fetch("api/kuesioner/access-status", { cache: "no-store", headers: initialAccessHeaders }).then(r=>r.ok ? r.json() : null).catch(()=>null),
+  fetch("api/auth/me", { cache: "no-store" }).then(r=>r.ok ? r.json() : null).catch(()=>null)
 ]).then(([akunResp, deptResp, proyekResp, settingsResp, glResp, secResp, accessResp, meResp])=>{
   draftCompanyCode = String((meResp && meResp.user && meResp.user.company) || "").trim().toUpperCase();
   securityEnabled = !!(secResp && secResp.password_enabled);
@@ -746,9 +746,9 @@ function buildSubmissionComparableKey(namaPengisi, email, catatan, itemsMap, acc
 async function refreshSettingsSilently(){
   try{
     const [settingsResp, akunResp, glResp] = await Promise.all([
-      fetch("/api/settings", { cache: "no-store" }).then(r=>r.json()).catch(()=>null),
-      fetch("/api/akun", { cache: "no-store" }).then(r=>r.ok ? r.json() : null).catch(()=>null),
-      fetch("/api/gl-master", { cache: "no-store" }).then(r=>r.ok ? r.json() : null).catch(()=>null)
+      fetch("api/settings", { cache: "no-store" }).then(r=>r.json()).catch(()=>null),
+      fetch("api/akun", { cache: "no-store" }).then(r=>r.ok ? r.json() : null).catch(()=>null),
+      fetch("api/gl-master", { cache: "no-store" }).then(r=>r.ok ? r.json() : null).catch(()=>null)
     ]);
     if(settingsResp && settingsResp.dept_proyek_map) deptProyekMap = settingsResp.dept_proyek_map;
     if(settingsResp && settingsResp.dept_akun_map) deptAkunMap = settingsResp.dept_akun_map;
@@ -788,7 +788,7 @@ async function loadSelectedSubmission(loadOpts){
       }catch(_e){}
     }
     const query = new URLSearchParams({departemen, proyek});
-    const url = "/api/submission?" + query.toString();
+    const url = "api/submission?" + query.toString();
     const fetchOpts = { cache: "no-store" };
     if(adminAuthorization) fetchOpts.headers = { Authorization: adminAuthorization };
     let response = await fetch(url, fetchOpts);
@@ -809,7 +809,7 @@ async function loadSelectedSubmission(loadOpts){
         return;
       }
       if(response.status === 401){
-        window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = "/budget-gate.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
         return;
       }
     }
@@ -1138,7 +1138,7 @@ async function loadHistoryTransactions(){
   const query = new URLSearchParams({departemen:department, akun:account, q:search, page:String(historyPage), page_size:String(HISTORY_PAGE_SIZE)});
   status.textContent = "Memuat riwayat transaksi...";
   try{
-    const response = await fetch("/api/transactions-2026?" + query.toString());
+    const response = await fetch("api/transactions-2026?" + query.toString());
     const result = await response.json();
     if(requestId !== historyRequestId) return;
     if(!response.ok) throw new Error(result.error || "Gagal memuat riwayat transaksi.");
@@ -2081,7 +2081,7 @@ async function eksekusiMoveDept(){
 
   if(btn) btn.disabled = true;
   try{
-    const response = await fetch("/api/kuesioner/move-department", {
+    const response = await fetch("api/kuesioner/move-department", {
       method: "POST",
       headers,
       body: JSON.stringify({
@@ -2339,7 +2339,7 @@ async function eksekusiMoveAllDept(){
 
   if(btn) btn.disabled = true;
   try{
-    const response = await fetch("/api/kuesioner/move-all-department", {
+    const response = await fetch("api/kuesioner/move-all-department", {
       method: "POST",
       headers,
       body: JSON.stringify({
@@ -2357,7 +2357,7 @@ async function eksekusiMoveAllDept(){
     });
     const res = await response.json();
     if(response.status === 401){
-      window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.href = "/budget-gate.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
       throw new Error("Sesi login berakhir. Mengalihkan ke login...");
     }
     if(!response.ok || !res.ok){
@@ -2616,13 +2616,13 @@ function getGlobalPriceCriteria(){
 }
 
 async function requestGlobalPrice(body){
-  let response = await fetch("/api/detail-items/global-price", {
+  let response = await fetch("api/detail-items/global-price", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body)
   });
   if(response.status === 401){
-    window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.href = "/budget-gate.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
     throw new Error("Sesi login berakhir. Mengalihkan ke login...");
   }
   const result = await response.json();
@@ -2820,7 +2820,7 @@ async function runAutoSaveServer(silent, notifyOnSync){
       const headers = {"Content-Type":"application/json"};
       if(adminAuthorization) headers.Authorization = adminAuthorization;
 
-      const response = await fetch("/api/submit", {
+      const response = await fetch("api/submit", {
         method: "POST",
         cache: "no-store",
         headers,
@@ -2909,7 +2909,7 @@ function simpan(){
   const headers = {"Content-Type":"application/json"};
   if(adminAuthorization) headers.Authorization = adminAuthorization;
 
-  fetch("/api/submit",{
+  fetch("api/submit",{
     method:"POST",
     cache:"no-store",
     headers,
@@ -2917,7 +2917,7 @@ function simpan(){
   })
   .then(async response=>{
     if(response.status === 401){
-      window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.href = "/budget-gate.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
       return {ok:false, error:"Sesi login berakhir. Mengalihkan ke login..."};
     }
     return response.json();
@@ -2969,7 +2969,7 @@ window.addEventListener("beforeunload", ()=>{ saveLocalDraft(hasUnsavedChanges);
 function downloadTemplateExcel(){
   const departemen = document.getElementById("departemen").value.trim();
   const query = departemen ? "?departemen=" + encodeURIComponent(departemen) : "";
-  window.location.href = "/api/template-excel" + query;
+  window.location.href = "api/template-excel" + query;
   showToast(departemen ? `Mengunduh template Excel untuk ${departemen}` : "Mengunduh template Excel seluruh akun", "info");
 }
 
@@ -2978,7 +2978,7 @@ function downloadTemplateMultiProyekExcel(){
   const params = new URLSearchParams();
   if(departemen) params.set("departemen", departemen);
   params.set("mode", "multi_proyek");
-  window.location.href = "/api/template-excel?" + params.toString();
+  window.location.href = "api/template-excel?" + params.toString();
   showToast(departemen ? `Mengunduh Template Multi-Proyek Excel untuk ${departemen}` : "Mengunduh Template Multi-Proyek Excel", "info");
 }
 
@@ -2986,7 +2986,7 @@ async function exportKuesionerExcel(){
   const payload = buildSubmissionPayload();
   pesan.innerHTML = '<span class="muted">Menyiapkan file Export Kuesioner (.xlsx)...</span>';
   try{
-    const response = await fetch("/api/kuesioner/export-excel", {
+    const response = await fetch("api/kuesioner/export-excel", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
@@ -3155,7 +3155,7 @@ async function importDariExcel(inputEl){
     const fileBase64 = btoa(binary);
     const importHeaders = { "Content-Type": "application/json" };
     if(adminAuthorization) importHeaders.Authorization = adminAuthorization;
-    const response = await fetch("/api/import-excel", {
+    const response = await fetch("api/import-excel", {
       method: "POST",
       cache: "no-store",
       headers: importHeaders,
@@ -3866,9 +3866,9 @@ async function konfirmasiApplyImportExcel(){
       const headers = { "Content-Type": "application/json" };
       if(adminAuthorization) headers.Authorization = adminAuthorization;
 
-      let response = await fetch("/api/submit-multi-proyek", { method: "POST", headers, body: bodyJson });
+      let response = await fetch("api/submit-multi-proyek", { method: "POST", headers, body: bodyJson });
       if(response.status === 401){
-        window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = "/budget-gate.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
         throw new Error("Sesi login berakhir. Mengalihkan ke login...");
       }
       const res = await response.json();
@@ -4174,7 +4174,7 @@ async function eksekusiBackupRestore(){
   if(currentBackupRestoreTab === "backup"){
     if(btnSubmit) btnSubmit.disabled = true;
     try{
-      const resp = await fetch("/api/backup-all", {
+      const resp = await fetch("api/backup-all", {
         method: "POST",
         headers: { "Content-Type": "application/json" }
       });
@@ -4208,7 +4208,7 @@ async function eksekusiBackupRestore(){
     const mode = modeSel ? modeSel.value : "replace";
     if(btnSubmit) btnSubmit.disabled = true;
     try{
-      const resp = await fetch("/api/restore-all", {
+      const resp = await fetch("api/restore-all", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -4336,7 +4336,7 @@ window.applyDeepLinkNavigationIfNeeded = applyDeepLinkNavigationIfNeeded;
 async function checkForServerUpdatesSilently(){
   try{
     const accessHeaders = adminAuthorization ? { Authorization: adminAuthorization } : undefined;
-    const accessResp = await fetch("/api/kuesioner/access-status", { cache: "no-store", headers: accessHeaders }).then(r=>r.ok ? r.json() : null).catch(()=>null);
+    const accessResp = await fetch("api/kuesioner/access-status", { cache: "no-store", headers: accessHeaders }).then(r=>r.ok ? r.json() : null).catch(()=>null);
     if(accessResp){
       applyKuesionerClosedUiState(accessResp);
       if(accessResp.closed && !accessResp.admin_unlocked) return false;
@@ -4352,7 +4352,7 @@ async function checkForServerUpdatesSilently(){
     const query = new URLSearchParams({ departemen: dept, proyek: proyek });
     const opts = { cache: "no-store" };
     if(adminAuthorization) opts.headers = { Authorization: adminAuthorization };
-    const r = await fetch("/api/submission?" + query.toString(), opts);
+    const r = await fetch("api/submission?" + query.toString(), opts);
     if(!r.ok) return false;
     const res = await r.json();
     if(!res || !res.found || !res.submission) return false;

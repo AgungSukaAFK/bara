@@ -11,8 +11,10 @@ const AUDIT_TABLES = {
   no_sumber: "budget_no_sumber_audit"
 };
 
-// Hanya dua company yang didukung. Akun LOURDES / tanpa company tidak boleh masuk.
+// Data hanya untuk dua company: GMI dan GIS (terpisah). Akun dengan profil company LOURDES
+// boleh memilih salah satunya per sesi (lewat menu Smart BARA); company tetap divalidasi server.
 const SUPPORTED_COMPANIES = ["GMI", "GIS"];
+const MULTI_COMPANY_PROFILE = "LOURDES";
 
 function normalizeCompany(code) {
   const c = String(code || "").trim().toUpperCase();
@@ -140,6 +142,7 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
         full_name: user.full_name || user.email,
         role: user.role || "viewer",
         company: user.company || "",
+        can_switch_company: !!user.can_switch_company,
         department_code: user.department_code || "",
         exp: Date.now() + (7 * 24 * 60 * 60 * 1000) // 7 hari sesi
       };
@@ -185,43 +188,33 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
       }
     },
 
-    async authenticateUser(email, password) {
-      const em = String(email || "").trim().toLowerCase();
-      const pw = String(password || "");
-      if (!em || !pw) {
-        return { ok: false, error: "Email dan password wajib diisi." };
-      }
+    // SSO dari Smart BARA (satu gerbang login di bara.lourdes.cloud). Tidak ada login password di app ini.
+    // accessToken = access token Supabase Auth Lourdes milik user (dari sesi Smart BARA).
+    // requestedCompany = company yang dipilih di menu BARA ("Budget GMI" / "Budget GIS").
+    // Aturan company (divalidasi di sini, bukan di klien):
+    //  - profil GMI/GIS  -> terkunci ke company profil; memilih company lain ditolak.
+    //  - profil LOURDES  -> boleh memilih GMI atau GIS dan berpindah kapan saja.
+    //  - company lain / kosong -> ditolak.
+    async authenticateAccessToken(accessToken, requestedCompany) {
+      const token = String(accessToken || "").trim();
+      if (!token) return { ok: false, status: 401, error: "Sesi Smart BARA tidak ditemukan. Silakan login kembali." };
 
-      // 1. Verifikasi kredensial ke Supabase Auth
-      const authUrl = baseUrl + "/auth/v1/token?grant_type=password";
-      const authHeaders = {
-        apikey: serviceKey,
-        "Content-Type": "application/json"
-      };
-      if (!/^sb_/.test(serviceKey)) authHeaders.Authorization = "Bearer " + serviceKey;
-
+      // 1. Verifikasi token ke Supabase Auth
+      const authHeaders = { apikey: serviceKey, Authorization: "Bearer " + token };
       let authRes;
       try {
-        authRes = await fetch(authUrl, {
-          method: "POST",
-          headers: authHeaders,
-          body: JSON.stringify({ email: em, password: pw }),
-          signal: AbortSignal.timeout(20000)
-        });
+        authRes = await fetch(baseUrl + "/auth/v1/user", { method: "GET", headers: authHeaders, signal: AbortSignal.timeout(20000) });
       } catch (e) {
-        return { ok: false, error: "Gagal terhubung ke layanan auth Supabase: " + e.message };
+        return { ok: false, status: 502, error: "Gagal terhubung ke layanan auth Supabase: " + e.message };
       }
-
       const authText = await authRes.text();
-      let authData = {};
-      try { authData = JSON.parse(authText); } catch (_) {}
-
-      if (!authRes.ok || !authData.user) {
-        const msg = authData.error_description || authData.msg || authData.message || "Email atau password salah.";
-        return { ok: false, error: msg };
+      let authUser = null;
+      try { authUser = JSON.parse(authText); } catch (_) {}
+      if (!authRes.ok || !authUser || !authUser.id) {
+        return { ok: false, status: 401, error: "Sesi Smart BARA tidak valid atau sudah berakhir. Silakan login kembali." };
       }
-
-      const userId = authData.user.id;
+      const userId = authUser.id;
+      const em = String(authUser.email || "").toLowerCase();
 
       // 2. Ambil profil user dari public.profiles
       let profile = null;
@@ -234,30 +227,16 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
         console.warn("[AUTH] Gagal memuat profil user: " + e.message);
       }
       if (profileError) {
-        return { ok: false, error: "Login ditolak: gagal memuat profil/company akun dari server Lourdes (" + profileError + "). Coba lagi beberapa saat; bila terus berulang, hubungi Platform Admin." };
+        return { ok: false, status: 502, error: "Akses ditolak: gagal memuat profil/company akun dari server Lourdes (" + profileError + "). Coba lagi beberapa saat; bila terus berulang, hubungi Platform Admin." };
       }
       if (!profile) {
-        return { ok: false, error: "Login ditolak: profil akun tidak ditemukan di Lourdes. Hubungi Platform Admin untuk melengkapi profil dan company (GMI/GIS) akun Anda." };
+        return { ok: false, status: 403, error: "Akses ditolak: profil akun tidak ditemukan di Lourdes. Hubungi Platform Admin untuk melengkapi profil dan company akun Anda." };
+      }
+      if (profile.is_active === false) {
+        return { ok: false, status: 403, error: "Akun Anda berstatus nonaktif. Silakan hubungi administrator." };
       }
 
-      if (profile && profile.is_active === false) {
-        return { ok: false, error: "Akun Anda berstatus nonaktif. Silakan hubungi administrator." };
-      }
-
-      // Sistem ini multicompany TERPISAH: hanya akun GMI atau GIS. Akun LOURDES (lintas company)
-      // atau tanpa company diblokir; user harus membuat akun baru dengan company GMI atau GIS.
-      const userCompany = normalizeCompany(profile && profile.company);
-      if (!userCompany) {
-        return {
-          ok: false,
-          error: "Akun Anda tidak didukung di Aplikasi Budget (company: " +
-            ((profile && profile.company) || "tidak diisi") +
-            "). Sistem ini hanya untuk akun dengan company GMI atau GIS; akun multicompany/Lourdes tidak didukung. " +
-            "Silakan buat akun baru dengan company GMI atau GIS."
-        };
-      }
-
-      // 3. Ambil role user dari public.app_access untuk app_id = 'budget' atau 'platform'
+      // 3. Role dari public.app_access untuk app_id = 'budget' atau 'platform' (sama seperti sebelumnya)
       let role = null;
       let accessError = "";
       try {
@@ -268,9 +247,7 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
             role = "admin";
           } else {
             const budgetAccess = accessRows.find(function (r) { return r.app_id === "budget"; });
-            if (budgetAccess && budgetAccess.role) {
-              role = budgetAccess.role;
-            }
+            if (budgetAccess && budgetAccess.role) role = budgetAccess.role;
           }
         }
       } catch (e) {
@@ -278,24 +255,47 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
         console.warn("[AUTH] Gagal memuat app_access: " + e.message);
       }
       if (accessError) {
-        return { ok: false, error: "Login ditolak: gagal memeriksa hak akses Aplikasi Budget (" + accessError + "). Coba lagi beberapa saat; bila terus berulang, hubungi Platform Admin." };
+        return { ok: false, status: 502, error: "Akses ditolak: gagal memeriksa hak akses Aplikasi Budget (" + accessError + "). Coba lagi beberapa saat; bila terus berulang, hubungi Platform Admin." };
+      }
+      if (!role) {
+        return { ok: false, status: 403, code: "no_budget_access", error: "Akun Anda belum memiliki izin akses ke Aplikasi Budget. Silakan hubungi Platform Admin di monitoring.lourdes.cloud/pengguna untuk memberikan hak akses." };
       }
 
-      if (!role) {
-        return {
-          ok: false,
-          error: "Akun Anda belum memiliki izin akses ke Aplikasi Budget. Silakan hubungi Platform Admin di monitoring.lourdes.cloud/pengguna untuk memberikan hak akses."
-        };
+      // 4. Tentukan company sesi
+      const profileCompanyRaw = String(profile.company || "").trim().toUpperCase();
+      const homeCompany = normalizeCompany(profileCompanyRaw);
+      const multiCompany = !homeCompany && profileCompanyRaw === MULTI_COMPANY_PROFILE;
+      const allowedCompanies = homeCompany ? [homeCompany] : (multiCompany ? SUPPORTED_COMPANIES.slice() : []);
+      if (!allowedCompanies.length) {
+        return { ok: false, status: 403, error: "Akun Anda tidak didukung di Aplikasi Budget (company: " + (profile.company || "tidak diisi") + "). Hanya akun company GMI, GIS, atau LOURDES yang didukung." };
+      }
+      const reqRaw = String(requestedCompany || "").trim();
+      const wanted = reqRaw ? normalizeCompany(reqRaw) : "";
+      if (reqRaw && !wanted) {
+        return { ok: false, status: 400, error: "Company tidak didukung: " + reqRaw + ". Pilih GMI atau GIS." };
+      }
+      let company = "";
+      if (wanted) {
+        if (!allowedCompanies.includes(wanted)) {
+          return { ok: false, status: 403, error: "Akun Anda terdaftar di company " + homeCompany + " dan tidak dapat membuka Budget company " + wanted + "." };
+        }
+        company = wanted;
+      } else if (allowedCompanies.length === 1) {
+        company = allowedCompanies[0];
+      } else {
+        return { ok: false, status: 409, code: "choose_company", companies: allowedCompanies, error: "Pilih company (GMI atau GIS) yang ingin dibuka." };
       }
 
       return {
         ok: true,
+        allowed_companies: allowedCompanies,
         user: {
           id: userId,
-          email: authData.user.email || em,
-          full_name: (profile && profile.full_name) || authData.user.email || em,
-          company: userCompany,
-          department_code: (profile && profile.department && profile.department.code) || "",
+          email: authUser.email || em,
+          full_name: profile.full_name || authUser.email || em,
+          company: company,
+          can_switch_company: allowedCompanies.length > 1,
+          department_code: (profile.department && profile.department.code) || "",
           role: role
         }
       };

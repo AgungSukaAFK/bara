@@ -433,7 +433,7 @@
     if (!dept) { setStatus(""); return; }
     setStatus("Memuat data departemen " + dept + "…");
     try {
-      const res = await fetch("/api/ppt/department-data?departemen=" + encodeURIComponent(dept), { cache: "no-store" });
+      const res = await fetch("api/ppt/department-data?departemen=" + encodeURIComponent(dept), { cache: "no-store" });
       const data = await res.json().catch(function () { return {}; });
       if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
       state.data = data;
@@ -990,7 +990,7 @@
   // ---------- Init ----------
   async function loadDepartments() {
     try {
-      const res = await fetch("/api/departemen", { cache: "no-store" });
+      const res = await fetch("api/departemen", { cache: "no-store" });
       const list = await res.json();
       if (!res.ok) throw new Error((list && list.error) || ("HTTP " + res.status));
       const sel = $("selDept");

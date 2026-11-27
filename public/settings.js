@@ -20,7 +20,7 @@ async function fetchMutateWithAuth(url, options){
   opts.headers = Object.assign({}, opts.headers || {});
   let response = await fetch(url, opts);
   if(response.status === 401){
-    window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.href = "/budget-gate.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
     throw new Error("Sesi login berakhir. Mengalihkan ke login...");
   }
   const data = await response.json();
@@ -60,10 +60,10 @@ let forecastSourceFileLabel = "-";
 
 // Muat setting
 Promise.all([
-  fetch("/api/settings").then(r=>r.json()),
-  fetch("/api/akun").then(r=>r.json()),
-  fetch("/api/security").then(r=>r.json()),
-  fetch("/api/forecast/sites").then(r=>r.json()).catch(()=>({ sites: [] }))
+  fetch("api/settings").then(r=>r.json()),
+  fetch("api/akun").then(r=>r.json()),
+  fetch("api/security").then(r=>r.json()),
+  fetch("api/forecast/sites").then(r=>r.json()).catch(()=>({ sites: [] }))
 ])
   .then(([d, akun, security, fcSites])=>{
     settings = d;
@@ -101,9 +101,9 @@ function showMsg(el, text, type){
 
 async function reloadSettingsUI(){
   const [d, akun, fcSites] = await Promise.all([
-    fetch("/api/settings").then(r=>r.json()),
-    fetch("/api/akun").then(r=>r.json()),
-    fetch("/api/forecast/sites").then(r=>r.json()).catch(()=>({ sites: forecastSitesMeta }))
+    fetch("api/settings").then(r=>r.json()),
+    fetch("api/akun").then(r=>r.json()),
+    fetch("api/forecast/sites").then(r=>r.json()).catch(()=>({ sites: forecastSitesMeta }))
   ]);
   settings = d;
   if(!settings.forecast_site_map || typeof settings.forecast_site_map !== "object") settings.forecast_site_map = {};
@@ -194,7 +194,7 @@ async function simpanMasterAkun(){
   }
 
   try{
-    const res = await fetchMutateWithAuth("/api/settings/akun", {
+    const res = await fetchMutateWithAuth("api/settings/akun", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -223,7 +223,7 @@ async function hapusMasterAkun(encodedNama){
   if(!confirm(`Yakin ingin menghapus Master Nama Akun '${nama}'? (Akun yang sudah memiliki isian item di kuesioner tidak bisa dihapus)`)) return;
   const msgEl = document.getElementById("msgMasterAkun");
   try{
-    const res = await fetchMutateWithAuth("/api/settings/akun/" + encodeURIComponent(nama), {
+    const res = await fetchMutateWithAuth("api/settings/akun/" + encodeURIComponent(nama), {
       method: "DELETE"
     });
     if(res.settings) settings = res.settings;
@@ -250,7 +250,7 @@ async function tambahDepartemen(){
     return;
   }
   try{
-    await fetchMutateWithAuth("/api/settings/departemen",{
+    await fetchMutateWithAuth("api/settings/departemen",{
       method:"POST",
       headers:{"Content-Type":"application/json"},
       body: JSON.stringify({nama: nama})
@@ -270,7 +270,7 @@ async function tambahProyek(){
     return;
   }
   try{
-    await fetchMutateWithAuth("/api/settings/proyek",{
+    await fetchMutateWithAuth("api/settings/proyek",{
       method:"POST",
       headers:{"Content-Type":"application/json"},
       body: JSON.stringify({nama: nama})
@@ -296,7 +296,7 @@ async function renameDepartemen(oldNama){
     return;
   }
   try{
-    const res = await fetchMutateWithAuth("/api/settings/departemen/rename", {
+    const res = await fetchMutateWithAuth("api/settings/departemen/rename", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({old_nama: oldNama, new_nama: newNama})
@@ -311,7 +311,7 @@ async function renameDepartemen(oldNama){
 async function hapusDepartemen(nama){
   if(!confirm("Yakin ingin menghapus departemen '" + nama + "'?")) return;
   try{
-    await fetchMutateWithAuth("/api/settings/departemen/"+encodeURIComponent(nama),{method:"DELETE"});
+    await fetchMutateWithAuth("api/settings/departemen/"+encodeURIComponent(nama),{method:"DELETE"});
     await reloadSettingsUI();
   }catch(err){
     alert(err.message || "Gagal menghapus departemen");
@@ -476,7 +476,7 @@ async function simpanGrupDepartemenSama(){
   });
   picked.forEach(d => { nextMap[d] = targetName; });
   try{
-    const res = await fetchMutateWithAuth("/api/settings/dept-alias-map", {
+    const res = await fetchMutateWithAuth("api/settings/dept-alias-map", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ dept_alias_map: nextMap })
@@ -504,7 +504,7 @@ async function hapusGrupDepartemenSama(targetName){
     }
   });
   try{
-    const res = await fetchMutateWithAuth("/api/settings/dept-alias-map", {
+    const res = await fetchMutateWithAuth("api/settings/dept-alias-map", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ dept_alias_map: nextMap })
@@ -521,7 +521,7 @@ async function hapusGrupDepartemenSama(targetName){
 async function hapusProyek(nama){
   if(!confirm("Yakin ingin menghapus proyek '" + nama + "'?")) return;
   try{
-    await fetchMutateWithAuth("/api/settings/proyek/"+encodeURIComponent(nama),{method:"DELETE"});
+    await fetchMutateWithAuth("api/settings/proyek/"+encodeURIComponent(nama),{method:"DELETE"});
     await reloadSettingsUI();
   }catch(err){
     alert(err.message || "Gagal menghapus proyek");
@@ -897,7 +897,7 @@ async function simpanStatusPeriodeKuesioner(){
   const nextMsg = (inpMsg && String(inpMsg.value || "").trim()) || DEFAULT_KUESIONER_CLOSED_MSG;
   if(btn) btn.disabled = true;
   try{
-    const res = await fetchMutateWithAuth("/api/settings/kuesioner-status", {
+    const res = await fetchMutateWithAuth("api/settings/kuesioner-status", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ closed: nextClosed, message: nextMsg })
@@ -937,7 +937,7 @@ function simpanPasswordAdmin(){
   }
   const headers = {"Content-Type":"application/json"};
   if(securityEnabled) headers.Authorization = basicAuthHeader(currentPassword);
-  fetch("/api/security",{
+  fetch("api/security",{
     method:"POST",
     headers,
     body:JSON.stringify({enabled, password:newPassword})
@@ -969,7 +969,7 @@ async function simpanMapping(){
   ensureNormalizedSettingsMaps();
   const msgEl = document.getElementById("msgMapping");
   try{
-    await fetchMutateWithAuth("/api/settings",{
+    await fetchMutateWithAuth("api/settings",{
       method:"POST",
       headers:{"Content-Type":"application/json"},
       body: JSON.stringify(settings)
@@ -985,7 +985,7 @@ async function simpanAktif(){
   ensureNormalizedSettingsMaps();
   const msgEl = document.getElementById("msgAktif");
   try{
-    await fetchMutateWithAuth("/api/settings",{
+    await fetchMutateWithAuth("api/settings",{
       method:"POST",
       headers:{"Content-Type":"application/json"},
       body: JSON.stringify(settings)
@@ -1084,7 +1084,7 @@ async function simpanAturanAssetDepresiasi(){
     return;
   }
   try{
-    const res = await fetchMutateWithAuth("/api/settings/asset-depreciation", {
+    const res = await fetchMutateWithAuth("api/settings/asset-depreciation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ asset_threshold: thr, depreciation_years: yr })
@@ -1203,7 +1203,7 @@ async function eksekusiBackupRestore(){
   if(currentBackupRestoreTab === "backup"){
     if(btnSubmit) btnSubmit.disabled = true;
     try{
-      const resp = await fetch("/api/backup-all", {
+      const resp = await fetch("api/backup-all", {
         method: "POST",
         headers: { "Content-Type": "application/json" }
       });
@@ -1237,7 +1237,7 @@ async function eksekusiBackupRestore(){
     const mode = modeSel ? modeSel.value : "replace";
     if(btnSubmit) btnSubmit.disabled = true;
     try{
-      const resp = await fetch("/api/restore-all", {
+      const resp = await fetch("api/restore-all", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1494,7 +1494,7 @@ function resetSiteMappingOverrides(){
 async function simpanSiteMapping(){
   const msgEl = document.getElementById("msgSiteMapping");
   try{
-    const res = await fetchMutateWithAuth("/api/settings/forecast-site-map", {
+    const res = await fetchMutateWithAuth("api/settings/forecast-site-map", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ forecast_site_map: settings.forecast_site_map || {} })

@@ -34,7 +34,7 @@ async function fetchWithAdminAuth(url, options) {
   opts.headers = Object.assign({}, opts.headers || {});
   let response = await fetch(url, opts);
   if (response.status === 401) {
-    window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.href = "/budget-gate.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
     throw new Error("Sesi login berakhir. Mengalihkan ke login...");
   }
   const data = await response.json();
@@ -49,7 +49,7 @@ async function fetchWithAdminAuth(url, options) {
 
 async function checkSecurityBanner() {
   try {
-    const res = await fetch("/api/security").then(r => r.json());
+    const res = await fetch("api/security").then(r => r.json());
     document.getElementById("securityWarning").style.display = res.password_enabled ? "none" : "block";
   } catch (e) {
     console.error(e);
@@ -60,8 +60,8 @@ async function loadAllData() {
   try {
     await checkSecurityBanner();
     const [subs, histResp] = await Promise.all([
-      fetchWithAdminAuth("/api/submissions"),
-      fetchWithAdminAuth("/api/detail-items/global-price/history")
+      fetchWithAdminAuth("api/submissions"),
+      fetchWithAdminAuth("api/detail-items/global-price/history")
     ]);
     submissions = Array.isArray(subs) ? subs : [];
     priceHistory = Array.isArray(histResp.history) ? histResp.history : [];
@@ -548,7 +548,7 @@ async function previewAnalisaMirip() {
   document.getElementById("btnApplyAnalisa").disabled = true;
   status.textContent = "Menghitung pratinjau dampak perubahan...";
   try {
-    const result = await fetchWithAdminAuth("/api/detail-items/global-price", {
+    const result = await fetchWithAdminAuth("api/detail-items/global-price", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -587,7 +587,7 @@ async function applyAnalisaMirip() {
   const status = document.getElementById("statusAnalisaMirip");
   status.textContent = "Menerapkan harga ideal ke semua item terpilih...";
   try {
-    const result = await fetchWithAdminAuth("/api/detail-items/global-price", {
+    const result = await fetchWithAdminAuth("api/detail-items/global-price", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -661,7 +661,7 @@ async function bukaDetailRiwayat(auditId) {
   document.getElementById("modalDetailRiwayat").setAttribute("aria-hidden", "false");
 
   try {
-    const data = await fetchWithAdminAuth("/api/detail-items/global-price/history?id=" + encodeURIComponent(auditId));
+    const data = await fetchWithAdminAuth("api/detail-items/global-price/history?id=" + encodeURIComponent(auditId));
     const m = data.match || {};
     const s = data.summary || {};
     const changes = Array.isArray(data.changes) ? data.changes : [];
@@ -808,7 +808,7 @@ async function previewHargaGlobal() {
   document.getElementById("btnApplyHargaGlobal").disabled = true;
   status.textContent = "Menghitung dampak perubahan...";
   try {
-    const result = await fetchWithAdminAuth("/api/detail-items/global-price", {
+    const result = await fetchWithAdminAuth("api/detail-items/global-price", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -838,7 +838,7 @@ async function applyHargaGlobal() {
   status.textContent = "Menerapkan harga ke semua submission...";
   try {
     const harga = Number(document.getElementById("inputHargaGlobal").value);
-    const result = await fetchWithAdminAuth("/api/detail-items/global-price", {
+    const result = await fetchWithAdminAuth("api/detail-items/global-price", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -867,7 +867,7 @@ async function undoHargaGlobalModal() {
   const status = document.getElementById("statusHargaGlobal");
   status.textContent = "Memulihkan harga sebelumnya...";
   try {
-    const result = await fetchWithAdminAuth("/api/detail-items/global-price", {
+    const result = await fetchWithAdminAuth("api/detail-items/global-price", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ mode: "undo", audit_id: lastAuditId })
@@ -886,7 +886,7 @@ async function undoFromHistory(auditId) {
   const statusEl = document.getElementById("statusRiwayat");
   statusEl.textContent = "Memulihkan harga semula...";
   try {
-    const result = await fetchWithAdminAuth("/api/detail-items/global-price", {
+    const result = await fetchWithAdminAuth("api/detail-items/global-price", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ mode: "undo", audit_id: auditId })
@@ -897,7 +897,7 @@ async function undoFromHistory(auditId) {
     if (err.status === 409 && err.data && err.data.can_force) {
       if (confirm(err.message)) {
         try {
-          const forced = await fetchWithAdminAuth("/api/detail-items/global-price", {
+          const forced = await fetchWithAdminAuth("api/detail-items/global-price", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ mode: "undo", audit_id: auditId, force: true })
@@ -1231,7 +1231,7 @@ async function previewAutoGroup(group) {
   try {
     group.statusMsg = "Menghitung pratinjau...";
     renderAutoAnalysis();
-    const res = await fetchWithAdminAuth("/api/detail-items/global-price", {
+    const res = await fetchWithAdminAuth("api/detail-items/global-price", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1260,7 +1260,7 @@ async function applyAutoGroup(group) {
   const statusEl = document.getElementById("statusAutoAnalisa");
   statusEl.textContent = `Menerapkan harga ideal untuk "${group.label}"...`;
   try {
-    const res = await fetchWithAdminAuth("/api/detail-items/global-price", {
+    const res = await fetchWithAdminAuth("api/detail-items/global-price", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1294,7 +1294,7 @@ async function applyAllAutoGroups() {
       const targets = getGroupTargets(g);
       if (targets.length === 0) continue;
       statusEl.textContent = `Memproses grup ${i + 1} dari ${targetGroups.length}: ${g.label}...`;
-      const res = await fetchWithAdminAuth("/api/detail-items/global-price", {
+      const res = await fetchWithAdminAuth("api/detail-items/global-price", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

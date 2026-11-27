@@ -78,7 +78,7 @@ async function fetchWithAdminAuth(url, options) {
   opts.headers = Object.assign({}, opts.headers || {});
   let response = await fetch(url, opts);
   if (response.status === 401) {
-    window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.href = "/budget-gate.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
     throw new Error("Sesi login berakhir. Mengalihkan ke login...");
   }
   const ct = response.headers && typeof response.headers.get === "function" ? (response.headers.get("content-type") || "") : "";
@@ -507,10 +507,10 @@ async function refreshCompareDataFromServer(silent) {
   compareSyncInProgress = true;
   try {
     const [subData, fcResp, settingsResp, secResp] = await Promise.all([
-      fetchWithAdminAuth("/api/submissions"),
-      fetchWithAdminAuth("/api/forecast"),
-      fetch("/api/settings", { cache: "no-store" }).then(r => r.json()),
-      fetch("/api/security", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null)
+      fetchWithAdminAuth("api/submissions"),
+      fetchWithAdminAuth("api/forecast"),
+      fetch("api/settings", { cache: "no-store" }).then(r => r.json()),
+      fetch("api/security", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null)
     ]);
     if (secResp && typeof secResp.password_enabled === "boolean") {
       compareSecurityEnabled = secResp.password_enabled;
@@ -1675,7 +1675,7 @@ async function saveCogsSimulationSetting() {
   if (nEl) nEl.value = fmtRp(rp);
   if (btn) btn.disabled = true;
   try {
-    const res = await fetchWithAdminAuth("/api/compare/simulasi-hpp", {
+    const res = await fetchWithAdminAuth("api/compare/simulasi-hpp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ cogs_rp: rp })
@@ -1750,7 +1750,7 @@ async function processUploadedForecastFile(file) {
     let savedRes;
     try {
       const parsed = await parseForecastWorkbookClient(buf, file.name);
-      savedRes = await fetchWithAdminAuth("/api/forecast", {
+      savedRes = await fetchWithAdminAuth("api/forecast", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ forecast: parsed })
@@ -1762,7 +1762,7 @@ async function processUploadedForecastFile(file) {
       for (let i = 0; i < bytes.length; i += 0x8000) {
         binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
       }
-      savedRes = await fetchWithAdminAuth("/api/forecast/import-excel", {
+      savedRes = await fetchWithAdminAuth("api/forecast/import-excel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ file_name: file.name, file_base64: btoa(binary) })
@@ -1782,14 +1782,14 @@ async function processUploadedForecastFile(file) {
 }
 
 function downloadForecastTemplateExcel() {
-  window.location.href = "/api/forecast/template-excel?" + Date.now();
+  window.location.href = "api/forecast/template-excel?" + Date.now();
   showCompareToast("Mengunduh Template Excel Forecast Pendapatan 2027...", "info");
 }
 
 async function resetForecastToDefault() {
   if (!window.confirm("Kembalikan sumber Forecast 2027 ke file bawaan project?")) return;
   try {
-    const res = await fetchWithAdminAuth("/api/forecast", { method: "DELETE" });
+    const res = await fetchWithAdminAuth("api/forecast", { method: "DELETE" });
     if (res && res.forecast) forecastData = res.forecast;
     populateCompareFilters();
     recalculateAndRenderCompare();
@@ -1806,7 +1806,7 @@ async function exportCompareExcel() {
     const basisLbl = costBasisEl && costBasisEl.options && costBasisEl.selectedIndex >= 0
       ? costBasisEl.options[costBasisEl.selectedIndex].textContent
       : "Standar Dashboard";
-    const resp = await fetchWithAdminAuth("/api/compare/export-excel", {
+    const resp = await fetchWithAdminAuth("api/compare/export-excel", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -2606,7 +2606,7 @@ async function eksekusiBackupRestore() {
   if (err) err.textContent = "";
   try {
     if (currentBackupRestoreTab === "backup") {
-      const resp = await fetch("/api/backup-all", { method: "POST", headers: { "Content-Type": "application/json" } });
+      const resp = await fetch("api/backup-all", { method: "POST", headers: { "Content-Type": "application/json" } });
       const res = await resp.json();
       if (!resp.ok || !res.ok) throw new Error(res.error || "Gagal backup.");
       const url = URL.createObjectURL(new Blob([JSON.stringify(res.backup, null, 2)], { type: "application/json" }));
@@ -2622,7 +2622,7 @@ async function eksekusiBackupRestore() {
     } else {
       if (!parsedRestoreBackupPayload) throw new Error("Pilih file backup JSON dulu.");
       const mode = (document.getElementById("selectRestoreDataMode") && document.getElementById("selectRestoreDataMode").value) || "replace";
-      const resp = await fetch("/api/restore-all", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pw, mode, backup: parsedRestoreBackupPayload }) });
+      const resp = await fetch("api/restore-all", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pw, mode, backup: parsedRestoreBackupPayload }) });
       const res = await resp.json();
       if (!resp.ok || !res.ok) throw new Error(res.error || "Gagal restore.");
       tutupModalBackupRestore();

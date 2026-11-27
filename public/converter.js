@@ -279,10 +279,10 @@
   async function loadMasterReferences() {
     try {
       const [rAkun, rSet, rGl, rHist] = await Promise.all([
-        fetch("/api/akun").catch(() => null),
-        fetch("/api/settings").catch(() => null),
-        fetch("/api/gl-master").catch(() => null),
-        fetch("/api/converter/history-catalog").catch(() => null)
+        fetch("api/akun").catch(() => null),
+        fetch("api/settings").catch(() => null),
+        fetch("api/gl-master").catch(() => null),
+        fetch("api/converter/history-catalog").catch(() => null)
       ]);
 
       if (rAkun && rAkun.ok) {
@@ -1371,7 +1371,7 @@
 
       if (queries.length > 0 && typeof fetch === "function") {
         const useInternet = !!(document.getElementById("convOptUseInternetPrice") || { checked: true }).checked;
-        const resp = await fetch("/api/converter/lookup-prices", {
+        const resp = await fetch("api/converter/lookup-prices", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ items: queries, use_internet: useInternet })
@@ -3077,7 +3077,7 @@
     if (currentBackupRestoreTab === "backup") {
       if (btnSubmit) btnSubmit.disabled = true;
       try {
-        const resp = await fetch("/api/backup-all", {
+        const resp = await fetch("api/backup-all", {
           method: "POST",
           headers: { "Content-Type": "application/json" }
         });
@@ -3111,7 +3111,7 @@
       const mode = modeSel ? modeSel.value : "replace";
       if (btnSubmit) btnSubmit.disabled = true;
       try {
-        const resp = await fetch("/api/restore-all", {
+        const resp = await fetch("api/restore-all", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

@@ -170,7 +170,7 @@ async function fetchWithAdminAuth(url, options){
   opts.headers = Object.assign({}, opts.headers || {});
   let response = await fetch(url, opts);
   if(response.status === 401){
-    window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.href = "/budget-gate.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
     throw new Error("Sesi login berakhir. Mengalihkan ke login...");
   }
   const data = await response.json();
@@ -226,14 +226,14 @@ async function fetchAndApplyAdminData(opts){
   }
   adminSyncInProgress = true;
   try{
-    const s = await fetchWithAdminAuth("/api/summary");
-    const sub = await fetchWithAdminAuth("/api/submissions");
+    const s = await fetchWithAdminAuth("api/summary");
+    const sub = await fetchWithAdminAuth("api/submissions");
     try{
       const [akunResp, settingsResp, glResp, secResp] = await Promise.all([
-        fetch("/api/akun", { cache: "no-store" }).then(r=>r.json()),
-        fetch("/api/settings", { cache: "no-store" }).then(r=>r.json()),
-        fetch("/api/gl-master", { cache: "no-store" }).then(r=>r.ok ? r.json() : null).catch(()=>null),
-        fetch("/api/security", { cache: "no-store" }).then(r=>r.ok ? r.json() : null).catch(()=>null)
+        fetch("api/akun", { cache: "no-store" }).then(r=>r.json()),
+        fetch("api/settings", { cache: "no-store" }).then(r=>r.json()),
+        fetch("api/gl-master", { cache: "no-store" }).then(r=>r.ok ? r.json() : null).catch(()=>null),
+        fetch("api/security", { cache: "no-store" }).then(r=>r.ok ? r.json() : null).catch(()=>null)
       ]);
       if(Array.isArray(akunResp)) allAkunList = akunResp;
       if(settingsResp && typeof settingsResp === "object"){
@@ -811,8 +811,8 @@ async function refreshAllAdminViews(opts){
   if(!o.skipFetch){
     try{
       const [s, sub] = await Promise.all([
-        fetchWithAdminAuth("/api/summary"),
-        o.skipSubmissionsFetch ? Promise.resolve(null) : fetchWithAdminAuth("/api/submissions")
+        fetchWithAdminAuth("api/summary"),
+        o.skipSubmissionsFetch ? Promise.resolve(null) : fetchWithAdminAuth("api/submissions")
       ]);
       if(s) summary = s;
       if(Array.isArray(sub)) submissions = sub;
@@ -844,7 +844,7 @@ async function loadSplitHistoryForSubmission(subId){
   const panel = document.getElementById("splitHistoryPanel");
   if(!panel) return;
   try{
-    const res = await fetchWithAdminAuth("/api/submissions/split-history?submission_id=" + encodeURIComponent(subId));
+    const res = await fetchWithAdminAuth("api/submissions/split-history?submission_id=" + encodeURIComponent(subId));
     const list = (res.history || []).filter(h => !h.undone_at);
     if(list.length === 0){
       panel.innerHTML = "";
@@ -883,7 +883,7 @@ async function loadMoveHistoryForSubmission(subId){
   const panel = document.getElementById("moveHistoryPanel");
   if(!panel) return;
   try{
-    const res = await fetchWithAdminAuth("/api/submissions/move-history?submission_id=" + encodeURIComponent(subId));
+    const res = await fetchWithAdminAuth("api/submissions/move-history?submission_id=" + encodeURIComponent(subId));
     const list = (res.history || []).filter(h => !h.undone_at);
     if(list.length === 0){
       panel.innerHTML = "";
@@ -1283,7 +1283,7 @@ async function applySplitBudget(){
   btn.disabled = true;
   statusEl.textContent = "Menyimpan hasil split ke server...";
   try{
-    const res = await fetchWithAdminAuth("/api/submissions/split-account", {
+    const res = await fetchWithAdminAuth("api/submissions/split-account", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1322,7 +1322,7 @@ async function undoLastSplitQuick(){
 async function undoSplitById(auditId){
   if(!auditId || !confirm("Batalkan (Undo) split ini dan kembalikan budget akun ke kondisi sebelum split?")) return false;
   try{
-    const res = await fetchWithAdminAuth("/api/submissions/split-undo", {
+    const res = await fetchWithAdminAuth("api/submissions/split-undo", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ audit_id: auditId })
@@ -1529,7 +1529,7 @@ async function applyMoveAccount(){
   try{
     let res;
     if(isCrossDept){
-      res = await fetchWithAdminAuth("/api/submissions/move-department", {
+      res = await fetchWithAdminAuth("api/submissions/move-department", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1546,7 +1546,7 @@ async function applyMoveAccount(){
       if(res.target_submission) updateSubmissionInMemory(res.target_submission);
       refreshAdminFilterDropdowns();
     } else {
-      res = await fetchWithAdminAuth("/api/submissions/move-account", {
+      res = await fetchWithAdminAuth("api/submissions/move-account", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1587,12 +1587,12 @@ async function undoLastMoveQuick(){
 async function undoMoveById(auditId){
   if(!auditId || !confirm("Batalkan (Undo) pemindahan ini dan kembalikan data seperti semula?")) return false;
   try{
-    const res = await fetchWithAdminAuth("/api/submissions/move-undo", {
+    const res = await fetchWithAdminAuth("api/submissions/move-undo", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ audit_id: auditId })
     });
-    const refreshedSubs = await fetchWithAdminAuth("/api/submissions");
+    const refreshedSubs = await fetchWithAdminAuth("api/submissions");
     if(Array.isArray(refreshedSubs)) submissions = refreshedSubs;
     else {
       if(res.submission) updateSubmissionInMemory(res.submission);
@@ -3639,11 +3639,11 @@ async function eksekusiExportExcelDirect(directOpts){
   if(o.mergeSameDept === false) qs.set("merge_dept", "0");
   else qs.set("merge_dept", "1");
   qs.set("_t", String(Date.now()));
-  const url = "/api/export-excel?" + qs.toString();
+  const url = "api/export-excel?" + qs.toString();
   try{
     const res = await fetch(url);
     if(res.status === 401){
-      window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.href = "/budget-gate.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
       return;
     }
     if(!res.ok){
@@ -3676,7 +3676,7 @@ async function exportExcel(directOpts){
   bukaModalExportExcelRingkasan();
 }
 function exportCSV(){
-  window.location.href = "/api/export.csv?"+new Date().getTime();
+  window.location.href = "api/export.csv?"+new Date().getTime();
 }
 
 // ======================================================
@@ -4047,14 +4047,14 @@ async function eksekusiExportTemplateKuesioner(){
       include_skipped: includeSkipped,
       split_sheets: splitSheets
     });
-    let res = await fetch("/api/export-kuesioner-excel", {
+    let res = await fetch("api/export-kuesioner-excel", {
       method: "POST",
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: payload
     });
     if(res.status === 401){
-      window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.href = "/budget-gate.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
       return;
     }
     if(!res.ok){
@@ -4098,7 +4098,7 @@ let currentEditGlContext = null;
 
 async function reloadGlMasterAdmin(){
   try{
-    const res = await fetch("/api/gl-master").then(r => r.json());
+    const res = await fetch("api/gl-master").then(r => r.json());
     if(res && Array.isArray(res.accounts)){
       glMaster = res;
       rebuildAdminGlIndexes();
@@ -4152,7 +4152,7 @@ async function previewSyncGlFields(){
   statusEl.innerHTML = '<span class="muted">Memindai seluruh pengisian di database...</span>';
   btnApply.disabled = true;
   try{
-    const res = await fetchWithAdminAuth("/api/submissions/sync-gl-fields", {
+    const res = await fetchWithAdminAuth("api/submissions/sync-gl-fields", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(getSyncGlOptionsPayload("preview"))
@@ -4216,7 +4216,7 @@ async function applySyncGlFields(){
   try{
     const saveMasterChk = document.getElementById("syncSaveCustomBindingsToMaster");
     if(saveMasterChk && saveMasterChk.checked && Object.keys(customBindings).length > 0){
-      const gmRes = await fetchWithAdminAuth("/api/gl-master/custom", {
+      const gmRes = await fetchWithAdminAuth("api/gl-master/custom", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ bindings: customBindings })
@@ -4227,7 +4227,7 @@ async function applySyncGlFields(){
       }
     }
 
-    const res = await fetchWithAdminAuth("/api/submissions/sync-gl-fields", {
+    const res = await fetchWithAdminAuth("api/submissions/sync-gl-fields", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
@@ -4236,7 +4236,7 @@ async function applySyncGlFields(){
     const undoBtn = document.getElementById("btnUndoSyncGlQuick");
     if(undoBtn) undoBtn.hidden = !lastSyncGlAuditId;
 
-    const latestSubs = await fetchWithAdminAuth("/api/submissions");
+    const latestSubs = await fetchWithAdminAuth("api/submissions");
     if(Array.isArray(latestSubs)) submissions = latestSubs;
     await refreshAllAdminViews();
     if(currentShowSubmissionId){
@@ -4256,7 +4256,7 @@ async function loadSyncGlHistory(){
   const listEl = document.getElementById("syncGlHistoryList");
   if(!listEl) return;
   try{
-    const res = await fetchWithAdminAuth("/api/submissions/sync-gl-history");
+    const res = await fetchWithAdminAuth("api/submissions/sync-gl-history");
     const list = res.history || [];
     if(list.length === 0){
       listEl.innerHTML = '<div class="muted" style="font-size:.82rem;">Belum ada riwayat sinkronisasi data GL.</div>';
@@ -4294,12 +4294,12 @@ async function undoLastSyncGlQuick(){
 async function undoSyncGlById(auditId){
   if(!auditId || !confirm("Batalkan (Undo) hasil sinkronisasi GL ini dan kembalikan data seperti sebelumnya?")) return false;
   try{
-    const res = await fetchWithAdminAuth("/api/submissions/sync-gl-fields/undo", {
+    const res = await fetchWithAdminAuth("api/submissions/sync-gl-fields/undo", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ audit_id: auditId })
     });
-    const latestSubs = await fetchWithAdminAuth("/api/submissions");
+    const latestSubs = await fetchWithAdminAuth("api/submissions");
     if(Array.isArray(latestSubs)) submissions = latestSubs;
     await refreshAllAdminViews();
     if(currentShowSubmissionId){
@@ -4404,7 +4404,7 @@ function buildGlSelectOpts(list, currentVal){
 
 async function simpanCustomGlBinding(namaAkun, noAkun, tipeAkun){
   try{
-    const res = await fetchWithAdminAuth("/api/gl-master/custom", {
+    const res = await fetchWithAdminAuth("api/gl-master/custom", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ bindings: { [namaAkun]: { no_akun: noAkun, tipe_akun: tipeAkun } } })
@@ -4450,7 +4450,7 @@ async function tambahPihakMasterGl(){
     return;
   }
   try{
-    const res = await fetchWithAdminAuth("/api/gl-master/custom", {
+    const res = await fetchWithAdminAuth("api/gl-master/custom", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ add_pihak: { nama, tipe } })
@@ -4547,7 +4547,7 @@ async function simpanEditItemGl(){
   });
 
   try{
-    const res = await fetchWithAdminAuth("/api/submissions/update-item-gl", {
+    const res = await fetchWithAdminAuth("api/submissions/update-item-gl", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -4622,14 +4622,14 @@ async function simpanModalAssetDepSetting(){
   btn.disabled = true;
   statusEl.innerHTML = '<span class="muted">Menyimpan pengaturan global &amp; memperbarui ringkasan...</span>';
   try{
-    const res = await fetchWithAdminAuth("/api/settings/asset-depreciation", {
+    const res = await fetchWithAdminAuth("api/settings/asset-depreciation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ asset_threshold: thr, depreciation_years: yr })
     });
     adminSettings.asset_threshold = res.asset_threshold;
     adminSettings.depreciation_years = res.depreciation_years;
-    const latestSubs = await fetchWithAdminAuth("/api/submissions");
+    const latestSubs = await fetchWithAdminAuth("api/submissions");
     if(Array.isArray(latestSubs)) submissions = latestSubs;
     await refreshAllAdminViews();
     if(currentShowSubmissionId){
@@ -4753,7 +4753,7 @@ async function eksekusiBackupRestore(){
   if(currentBackupRestoreTab === "backup"){
     if(btnSubmit) btnSubmit.disabled = true;
     try{
-      const resp = await fetch("/api/backup-all", {
+      const resp = await fetch("api/backup-all", {
         method: "POST",
         headers: { "Content-Type": "application/json" }
       });
@@ -4787,7 +4787,7 @@ async function eksekusiBackupRestore(){
     const mode = modeSel ? modeSel.value : "replace";
     if(btnSubmit) btnSubmit.disabled = true;
     try{
-      const resp = await fetch("/api/restore-all", {
+      const resp = await fetch("api/restore-all", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -4904,7 +4904,7 @@ async function bukaModalUpdateNoSumber(){
   if(bulkEl) bulkEl.value = "";
 
   try{
-    const latestSubs = await fetchWithAdminAuth("/api/submissions");
+    const latestSubs = await fetchWithAdminAuth("api/submissions");
     if(Array.isArray(latestSubs)) submissions = latestSubs;
   }catch(_e){}
 
@@ -5090,7 +5090,7 @@ function applyBulkNoSumberToChecked(){
 async function applyAfterNoSumberMutation(){
   pendingNoSumberEdits = {};
   checkedNoSumberIds = new Set();
-  const latestSubs = await fetchWithAdminAuth("/api/submissions");
+  const latestSubs = await fetchWithAdminAuth("api/submissions");
   if(Array.isArray(latestSubs)) submissions = latestSubs;
   await refreshAllAdminViews();
   if(currentShowSubmissionId){
@@ -5110,7 +5110,7 @@ async function simpanUpdateNoSumberManual(){
   const btn = document.getElementById("btnSimpanNoSumberManual");
   if(btn) btn.disabled = true;
   try{
-    const res = await fetchWithAdminAuth("/api/submissions/no-sumber-update", {
+    const res = await fetchWithAdminAuth("api/submissions/no-sumber-update", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ mode: "apply", updates, source: "Input Langsung / Massal Admin" })
@@ -5177,7 +5177,7 @@ async function previewNoSumberExcelFile(inputEl){
       reader.onerror = () => reject(new Error("Gagal membaca file Excel."));
       reader.readAsDataURL(file);
     });
-    const res = await fetchWithAdminAuth("/api/submissions/no-sumber-import-excel", {
+    const res = await fetchWithAdminAuth("api/submissions/no-sumber-import-excel", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ mode: "preview", file_base64: base64 })
@@ -5215,7 +5215,7 @@ async function previewNoSumberPasteText(){
     return;
   }
   try{
-    const res = await fetchWithAdminAuth("/api/submissions/no-sumber-update", {
+    const res = await fetchWithAdminAuth("api/submissions/no-sumber-update", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ mode: "preview", updates, source: "Paste 2-Kolom Excel" })
@@ -5234,13 +5234,13 @@ async function applyNoSumberImport(){
   try{
     let res;
     if(pendingNoSumberImportState.kind === "excel"){
-      res = await fetchWithAdminAuth("/api/submissions/no-sumber-import-excel", {
+      res = await fetchWithAdminAuth("api/submissions/no-sumber-import-excel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode: "apply", file_base64: pendingNoSumberImportState.file_base64 })
       });
     } else {
-      res = await fetchWithAdminAuth("/api/submissions/no-sumber-update", {
+      res = await fetchWithAdminAuth("api/submissions/no-sumber-update", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode: "apply", updates: pendingNoSumberImportState.updates, source: "Paste 2-Kolom Excel" })
@@ -5268,7 +5268,7 @@ async function loadNoSumberHistory(){
   const listEl = document.getElementById("noSumberHistoryList");
   if(!listEl) return;
   try{
-    const res = await fetchWithAdminAuth("/api/submissions/no-sumber-history");
+    const res = await fetchWithAdminAuth("api/submissions/no-sumber-history");
     const list = (res && res.history) || [];
     if(list.length === 0){
       listEl.innerHTML = '<div class="muted" style="font-size:.8rem;">Belum ada riwayat update Nomor Sumber.</div>';
@@ -5297,7 +5297,7 @@ async function undoNoSumberAuditById(auditId){
   if(!auditId) return;
   if(!window.confirm("Batalkan (Undo) perubahan Nomor Sumber pada batch ini?")) return;
   try{
-    const res = await fetchWithAdminAuth("/api/submissions/no-sumber-undo", {
+    const res = await fetchWithAdminAuth("api/submissions/no-sumber-undo", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ audit_id: auditId })
@@ -6025,7 +6025,7 @@ async function konfirmasiDeleteSubmission(){
 
   const target = pendingDeleteSub;
   try{
-    const res = await fetchWithAdminAuth("/api/submissions/delete", {
+    const res = await fetchWithAdminAuth("api/submissions/delete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

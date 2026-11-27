@@ -48,7 +48,7 @@ async function fetchWithAdminAuth(url, options) {
   opts.headers = Object.assign({}, opts.headers || {});
   let response = await fetch(url, opts);
   if (response.status === 401) {
-    window.location.href = "/login.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.href = "/budget-gate.html?next=" + encodeURIComponent(window.location.pathname + window.location.search);
     throw new Error("Sesi login berakhir. Mengalihkan ke login...");
   }
   const data = await response.json();
@@ -77,9 +77,9 @@ async function loadPurchasingData() {
   initPurchasingTableDelegation();
   try {
     const [subs, settingsResp, glResp] = await Promise.all([
-      fetchWithAdminAuth("/api/submissions"),
-      fetch("/api/settings").then(r => r.json()).catch(() => ({})),
-      fetch("/api/gl-master").then(r => r.json()).catch(() => null)
+      fetchWithAdminAuth("api/submissions"),
+      fetch("api/settings").then(r => r.json()).catch(() => ({})),
+      fetch("api/gl-master").then(r => r.json()).catch(() => null)
     ]);
     submissions = Array.isArray(subs) ? subs : [];
     if (settingsResp && typeof settingsResp === "object") settings = settingsResp;
@@ -918,7 +918,7 @@ async function savePurchasingChanges() {
   btn.disabled = true;
   statusEl.innerHTML = '<span class="muted">Menyimpan perubahan Purchasing &amp; menghitung ulang total budget serta Asset...</span>';
   try {
-    const res = await fetchWithAdminAuth("/api/submissions/purchasing-update", {
+    const res = await fetchWithAdminAuth("api/submissions/purchasing-update", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ updates })
@@ -943,7 +943,7 @@ async function undoLastPurchasingQuick() {
 async function undoPurchasingById(auditId) {
   if (!auditId || !confirm("Batalkan (Undo) perubahan Purchasing ini dan kembalikan data semula?")) return;
   try {
-    const res = await fetchWithAdminAuth("/api/submissions/purchasing-undo", {
+    const res = await fetchWithAdminAuth("api/submissions/purchasing-undo", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ audit_id: auditId })
@@ -967,7 +967,7 @@ async function bukaModalRiwayatPurchasing() {
   modal.setAttribute("aria-hidden", "false");
   body.innerHTML = '<p class="muted">Memuat riwayat update Purchasing...</p>';
   try {
-    const res = await fetchWithAdminAuth("/api/submissions/purchasing-history");
+    const res = await fetchWithAdminAuth("api/submissions/purchasing-history");
     const list = res.history || [];
     if (list.length === 0) {
       body.innerHTML = '<p class="muted">Belum ada riwayat perubahan Purchasing.</p>';

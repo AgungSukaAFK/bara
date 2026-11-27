@@ -1349,7 +1349,7 @@ function getSessionUser(req) {
 // Pesan untuk user saat sesinya ditolak (tidak boleh logout diam-diam).
 const SESSION_REJECT_MESSAGES = {
   expired: "Sesi login Anda sudah berakhir. Silakan login kembali.",
-  company_unsupported: "Akses diblokir: akun Anda bukan akun company GMI atau GIS (akun Lourdes/multicompany tidak didukung di Aplikasi Budget). Silakan buat akun baru dengan company GMI atau GIS.",
+  company_unsupported: "Sesi Budget tidak memiliki company yang valid. Silakan buka kembali menu Budget GMI / GIS dari Smart BARA.",
   invalid: "Sesi login tidak valid. Silakan login kembali."
 };
 
@@ -1366,13 +1366,24 @@ function getSessionRejection(req) {
   return reason ? { reason: reason, message: SESSION_REJECT_MESSAGES[reason] || SESSION_REJECT_MESSAGES.invalid } : null;
 }
 
-// Hapus sesi yang ditolak + simpan alasannya sebentar di cookie agar halaman login bisa menampilkannya
-// (redirect dari halaman lain tidak membawa parameter alasan).
-function rejectSessionCookies(res, rej) {
-  res.setHeader("Set-Cookie", [
-    "budget_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax",
-    "budget_reject=" + encodeURIComponent(rej.reason) + "; Path=/; Max-Age=120; SameSite=Lax"
-  ]);
+// Hapus cookie sesi yang ditolak (user diarahkan ulang lewat gerbang SSO Smart BARA).
+function rejectSessionCookies(res, _rej) {
+  res.setHeader("Set-Cookie", "budget_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax");
+}
+
+// Gerbang SSO di Smart BARA (path absolut di domain yang sama: bara.lourdes.cloud).
+const SSO_GATE_PATH = "/budget-gate.html";
+
+// Tolak login-CSRF: bila browser mengirim Origin, host-nya harus sama dengan host yang diminta
+// (lewat proxy BARA: header x-bara-host). Request tanpa Origin (bukan browser) tetap butuh token valid.
+function isSameOriginRequest(req) {
+  const origin = req.headers && req.headers.origin;
+  if (!origin) return true;
+  let originHost = "";
+  try { originHost = new URL(origin).host; } catch (_) { return false; }
+  // x-bara-host: diset proxy Smart BARA. Browser lintas-situs tidak bisa mengirim header ini tanpa lolos preflight CORS.
+  const host = String((req.headers["x-bara-host"] || req.headers["x-forwarded-host"] || req.headers.host || "")).split(",")[0].trim();
+  return !!host && originHost === host;
 }
 
 function setSessionCookie(res, token) {
@@ -2341,26 +2352,49 @@ async function handleRequestInner(req, res) {
   // --- Identifikasi User dari Sesi Lourdes ---
   req.user = getSessionUser(req);
 
-  // --- API: Login ke Supabase Lourdes ---
-  if (url === "/api/auth/login" && req.method === "POST") {
+  // --- API: SSO dari Smart BARA (satu-satunya pintu login; login password sudah dimatikan) ---
+  // Dipanggil oleh bara.lourdes.cloud/budget-gate.html dengan access token Supabase user + company pilihan.
+  if (url === "/api/auth/sso" && req.method === "POST") {
+    if (!isSameOriginRequest(req)) {
+      res.writeHead(403, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Permintaan login ditolak (origin tidak sah)." }));
+      return;
+    }
     let body = "";
-    req.on("data", function (c) { body += c; });
+    let tooLarge = false;
+    req.on("data", function (c) {
+      body += c;
+      if (body.length > 32 * 1024) { tooLarge = true; req.destroy(); }
+    });
     req.on("end", async function () {
+      if (tooLarge) return;
       try {
-        const d = JSON.parse(body || "{}");
-        const authResult = await db.authenticateUser(d.email, d.password);
-        if (!authResult.ok) {
-          res.writeHead(401, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: authResult.error }));
+        let d = {};
+        try { d = JSON.parse(body || "{}"); } catch (_) {}
+        const authResult = await db.authenticateAccessToken(d.access_token, d.company);
+        // Mode cek saja (dipakai menu Smart BARA): company apa yang boleh dibuka akun ini, tanpa membuat sesi.
+        if (d.check_only) {
+          const companies = authResult.ok ? authResult.allowed_companies : (authResult.code === "choose_company" ? authResult.companies : []);
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ companies: companies || [], error: companies && companies.length ? "" : authResult.error }));
           return;
+        }
+        if (!authResult.ok) {
+          res.writeHead(authResult.status || 401, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: authResult.error, code: authResult.code || "", companies: authResult.companies || [] }));
+          return;
+        }
+        const prev = getSessionUser(req);
+        if (prev && prev.id === authResult.user.id && prev.company !== authResult.user.company) {
+          console.log("[AUTH] " + authResult.user.email + " pindah company Budget: " + prev.company + " -> " + authResult.user.company);
         }
         const sessionToken = db.createSessionToken(authResult.user);
         setSessionCookie(res, sessionToken);
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({
           ok: true,
-          user: Object.assign({}, authResult.user, { company_name: getCompanyInfo(authResult.user.company).name }),
-          token: sessionToken
+          companies: authResult.allowed_companies,
+          user: Object.assign({}, authResult.user, { company_name: getCompanyInfo(authResult.user.company).name })
         }));
       } catch (e) {
         res.writeHead(500, { "Content-Type": "application/json" });
@@ -2392,25 +2426,17 @@ async function handleRequestInner(req, res) {
     return;
   }
 
-  // --- Gerbang Halaman Web (Redirect ke /login.html jika belum login) ---
+  // --- Gerbang Halaman Web: tanpa sesi -> gerbang SSO Smart BARA (/budget-gate.html di domain BARA) ---
+  // App ini disajikan di bara.lourdes.cloud/budget/ (proxy server.mjs BARA memotong prefix /budget),
+  // jadi path absolut "/budget-gate.html" menunjuk ke halaman BARA. `next` = path di dalam app Budget.
   const isHtmlPage = url === "/" || url.endsWith(".html");
-  if (isHtmlPage) {
-    if (url === "/login.html") {
-      if (req.user) {
-        res.writeHead(302, { Location: "/index.html" });
-        res.end();
-        return;
-      }
-    } else {
-      if (!req.user) {
-        const nextTarget = (url === "/" ? "/index.html" : req.url);
-        const rej = getSessionRejection(req);
-        if (rej) rejectSessionCookies(res, rej);
-        res.writeHead(302, { Location: "/login.html?next=" + encodeURIComponent(nextTarget) + (rej ? "&reason=" + encodeURIComponent(rej.reason) : "") });
-        res.end();
-        return;
-      }
-    }
+  if (isHtmlPage && !req.user) {
+    const nextTarget = (url === "/" ? "/index.html" : req.url);
+    const rej = getSessionRejection(req);
+    if (rej) rejectSessionCookies(res, rej);
+    res.writeHead(302, { Location: SSO_GATE_PATH + "?next=" + encodeURIComponent(nextTarget) });
+    res.end();
+    return;
   }
 
   // --- API Guard: Semua endpoint /api/* (kecuali public) wajib terautentikasi ---
@@ -10259,7 +10285,7 @@ async function handleRequestInner(req, res) {
   fs.readFile(filePath, function (err, content) {
     if (err) {
       res.writeHead(404, { "Content-Type": "text/html" });
-      res.end("<h3>404 Tidak ditemukan</h3><p><a href='/'>Kembali ke kuesioner</a></p>");
+      res.end("<h3>404 Tidak ditemukan</h3><p><a href='index.html'>Kembali ke kuesioner</a></p>");
       return;
     }
     res.writeHead(200, { "Content-Type": mime[ext] || "application/octet-stream" });
