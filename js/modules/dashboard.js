@@ -2583,9 +2583,16 @@ window.DashboardModule = (function() {
             return;
         }
 
+        // Dept BARA juga mencakup sub-dept Budget berawalan "<DEPT>-" / "<DEPT> "
+        // (mis. GA → GA-EXPEDITOR, GA-BUILDING, alias GA OPERASIONAL), baik nama asli maupun alias.
+        const selectedList = [...selectedDepts];
+        const nameMatches = name => {
+            const upper = String(name || '').replace(/\s+/g, ' ').trim().toUpperCase();
+            if (!upper) return false;
+            return selectedList.some(sel => upper === sel || upper.startsWith(`${sel}-`) || upper.startsWith(`${sel} `));
+        };
         const matches = dept => isCombinedScope || selectedDepts.size === 0
-            || selectedDepts.has(String(dept.departemen || '').toUpperCase())
-            || selectedDepts.has(String(dept.efektif || '').toUpperCase());
+            || nameMatches(dept.departemen) || nameMatches(dept.efektif);
         let grandTotal = 0;
         const perCompany = companies.map(company => {
             const rows = (company.by_dept || []).filter(matches);
