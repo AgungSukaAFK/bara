@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Menu Purchasing - Kelengkapan Pemasok, Harga & Asset Budget 2027</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-brand">
+    <h1>🛒 Menu Purchasing &mdash; Pemasok, Harga &amp; Tandai</h1>
+    <div class="chip">Review &amp; lengkapi seluruh data item sebelum finalisasi</div>
+  </div>
+  <nav class="top-nav" aria-label="Navigasi utama">
+    <a class="nav-pill" href="index.html">📝 Kuesioner</a>
+    <a class="nav-pill" href="converter.html">🔄 Converter</a>
+    <a class="nav-pill" href="admin.html">📊 Admin</a>
+    <a class="nav-pill" href="compare.html">⚖️ Compare Profit</a>
+    <a class="nav-pill active" href="purchasing.html">🛒 Purchasing</a>
+    <a class="nav-pill" href="prices.html">💲 Harga Global</a>
+    <a class="nav-pill" href="ppt.html">📽️ PowerPoint</a>
+    <a class="nav-pill" href="settings.html">⚙️ Setting</a>
+  </nav>
+</div>
+
+<div class="container">
+
+  <div class="card">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+      <div>
+        <h2 style="margin:0;">📦 Daftar Kerja Purchasing (Seluruh Item Budget 2027)</h2>
+        <p class="muted" style="margin:4px 0 0 0;">Tim Purchasing dapat mengisi <b>Nama Pelanggan/Pemasok</b> dan <b>Harga Satuan</b> secara manual per baris, menerapkan secara massal/otomatis, serta memberi tanda verifikasi. Item di akun <b>Biaya Peralatan Kerja</b> &amp; <b>Biaya Perlengkapan Kantor</b> otomatis diberi identitas <b>Asset</b> jika harga 1 barang &ge; batas global.</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-outline btn-sm" type="button" onclick="loadPurchasingData()">🔄 Muat Ulang</button>
+        <button class="btn btn-outline btn-sm" type="button" onclick="bukaModalRiwayatPurchasing()">🕒 Riwayat &amp; Undo</button>
+      </div>
+    </div>
+
+    <div class="kpi" id="kpiPurchasing" style="margin-top:14px;"></div>
+
+    <div class="filter-bar" style="margin-top:14px;">
+      <label for="fPurSearch">Cari</label>
+      <input type="search" id="fPurSearch" placeholder="Cari barang, pemasok, akun, dept, catatan..." style="min-width:220px;" oninput="onPurchasingSearchInput()">
+      <label for="fPurDept">Departemen</label>
+      <select id="fPurDept" onchange="onPurchasingFilterChange()"><option value="">Semua</option></select>
+      <label for="fPurProyek">Proyek</label>
+      <select id="fPurProyek" onchange="onPurchasingFilterChange()"><option value="">Semua</option></select>
+      <label for="fPurAkun">Nama Akun</label>
+      <select id="fPurAkun" onchange="onPurchasingFilterChange()"><option value="">Semua Akun</option></select>
+      <label for="fPurStatus">Status / Kelengkapan</label>
+      <select id="fPurStatus" onchange="onPurchasingFilterChange()">
+        <option value="">Semua Status</option>
+        <option value="no_vendor">Belum Ada Pemasok</option>
+        <option value="zero_price">Harga Masih 0 / Kosong</option>
+        <option value="incomplete">Belum Lengkap (Pemasok / Harga)</option>
+        <option value="marked">Sudah Ditandai</option>
+        <option value="verified">Sudah Terverifikasi</option>
+        <option value="asset">Khusus Asset (&ge; Batas)</option>
+        <option value="non_asset">Khusus Non Asset (&lt; Batas)</option>
+        <option value="dirty">Belum Disimpan (Draft Edit)</option>
+      </select>
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-weight:600;">
+        <input type="checkbox" id="chkGroupRecurring" checked onchange="rebuildAndRenderPurchasing()">
+        Gabungkan item identik 12 bulan (Setiap Bulan)
+      </label>
+    </div>
+
+    <!-- Toolbar Aksi Otomatis & Massal -->
+    <div style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-top:10px; display:flex; flex-direction:column; gap:10px;">
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+        <strong style="color:var(--primary-dark); font-size:.84rem;">⚡ Otomatisasi Purchasing:</strong>
+        <button class="btn btn-indigo btn-sm" type="button" onclick="autoFillVendors()">🤖 Auto-Isi Pemasok (Master GL &amp; Item Mirip)</button>
+        <button class="btn btn-amber btn-sm" type="button" onclick="autoFillPricesFromSimilar()">💰 Auto-Isi Harga &amp; Pemasok dari Referensi Item Sama</button>
+        <span class="muted" style="font-size:.8rem;">(Bisa di-review dulu di tabel sebelum klik Simpan Perubahan)</span>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; align-items:end; gap:8px; border-top:1px dashed #cbd5e1; padding-top:10px;">
+        <div style="min-width:240px; flex:1;">
+          <label for="bulkPurPihak" style="font-size:.76rem; margin-bottom:2px;">Set Pemasok Massal (untuk baris dicentang)</label>
+          <input type="text" id="bulkPurPihak" list="purchasingDatalistPemasok" placeholder="Pilih / ketik Nama Pemasok...">
+        </div>
+        <div style="min-width:160px;">
+          <label for="bulkPurHarga" style="font-size:.76rem; margin-bottom:2px;">Set Harga Satuan (Rp)</label>
+          <input type="number" id="bulkPurHarga" min="0" step="1000" placeholder="Opsional">
+        </div>
+        <button class="btn btn-primary btn-sm" type="button" onclick="applyBulkToSelected()">📝 Terapkan ke Terpilih</button>
+        <button class="btn btn-outline btn-sm" type="button" onclick="markSelectedRows('Ditandai', true)">🏷️ Tandai Terpilih</button>
+        <button class="btn btn-success btn-sm" type="button" onclick="markSelectedRows('Terverifikasi', true)">✅ Verifikasi Terpilih</button>
+        <button class="btn btn-outline btn-sm" type="button" onclick="markSelectedRows('', false)">⬜ Hapus Tanda</button>
+      </div>
+    </div>
+
+    <div id="statusPurchasing" style="margin-top:10px; min-height:20px; font-size:.86rem;" aria-live="polite"></div>
+
+    <div id="purchasingPaginationTop" class="purchasing-pagination-bar"></div>
+
+    <div class="tabel-wrap" style="max-height:62vh; margin-top:8px;">
+      <table id="tabelPurchasing" style="min-width:1360px;">
+        <thead>
+          <tr>
+            <th style="width:36px; text-align:center;"><input type="checkbox" id="chkSelectAllPur" title="Pilih semua baris tampil" onchange="toggleSelectAllPurchasing(this.checked)"></th>
+            <th style="width:125px; text-align:center;">Tanda / Status</th>
+            <th style="width:150px;">Dept / Proyek</th>
+            <th style="width:210px;">Nama Akun &amp; Identitas</th>
+            <th style="width:225px;">Nama Barang &amp; Keterangan</th>
+            <th style="width:110px;">Bulan &amp; Qty</th>
+            <th style="width:220px;">Nama Pelanggan/Pemasok</th>
+            <th style="width:140px; text-align:right;">Harga Satuan (Rp)</th>
+            <th style="width:140px; text-align:right;">Total/Tahun (Rp)</th>
+            <th style="width:190px;">Catatan Purchasing</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyPurchasing"></tbody>
+      </table>
+    </div>
+
+    <div id="purchasingPaginationBottom" class="purchasing-pagination-bar" style="margin-top:8px;"></div>
+  </div>
+
+  <div class="sticky-save-bar" id="purchasingSaveBar">
+    <div id="purchasingDirtyInfo" style="font-size:.9rem; font-weight:700;">Semua data tersinkronisasi (0 perubahan belum disimpan)</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.28);" type="button" id="btnDiscardPurChanges" onclick="discardPurchasingChanges()" disabled>↺ Reset Edit Lokal</button>
+      <button class="btn btn-success" type="button" id="btnSavePurchasing" onclick="savePurchasingChanges()" disabled>💾 Simpan Perubahan ke Database</button>
+      <button class="btn btn-amber btn-sm" type="button" id="btnUndoLastPur" onclick="undoLastPurchasingQuick()" hidden>↩️ Undo Simpan Terakhir</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal Riwayat Perubahan Purchasing -->
+<div id="modalRiwayatPurchasing" class="modal" aria-hidden="true">
+  <div class="modal-content modal-history" style="max-width:860px; height:auto; max-height:86vh;" role="dialog" aria-modal="true" aria-labelledby="judulRiwayatPurchasing">
+    <div class="modal-header">
+      <h3 id="judulRiwayatPurchasing">🕒 Riwayat Update Purchasing (Bisa di-Undo)</h3>
+      <button class="close" type="button" aria-label="Tutup" onclick="tutupModalRiwayatPurchasing()">&times;</button>
+    </div>
+    <div class="modal-body" id="bodyRiwayatPurchasing" style="overflow-y:auto;"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" type="button" onclick="tutupModalRiwayatPurchasing()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<datalist id="purchasingDatalistPemasok"></datalist>
+<div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+<script src="auth.js"></script>
+<script src="purchasing.js"></script>
+</body>
+</html>

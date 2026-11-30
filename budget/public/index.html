@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kuesioner Kebutuhan Budget 2027</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-brand">
+    <h1>📋 Kuesioner Budget 2027</h1>
+    <div class="chip"><span data-company-name></span> &nbsp;|&nbsp; Realisasi 2026 &amp; COA GL</div>
+  </div>
+  <nav class="top-nav" aria-label="Navigasi utama">
+    <a class="nav-pill active" href="index.html">📝 Kuesioner</a>
+    <a class="nav-pill" href="converter.html">🔄 Converter</a>
+    <a class="nav-pill" href="admin.html">📊 Admin</a>
+    <a class="nav-pill" href="compare.html">⚖️ Compare Profit</a>
+    <a class="nav-pill" href="purchasing.html">🛒 Purchasing</a>
+    <a class="nav-pill" href="prices.html">💲 Harga Global</a>
+    <a class="nav-pill" href="ppt.html">📽️ PowerPoint</a>
+    <a class="nav-pill" href="settings.html">⚙️ Setting</a>
+  </nav>
+</div>
+
+<div id="cardKuesionerClosedNotice" class="kuesioner-closed-overlay" role="dialog" aria-modal="true" aria-labelledby="kuesionerClosedDialogTitle" hidden>
+  <div class="kuesioner-closed-dialog">
+    <div class="kuesioner-closed-hero">
+      <div class="kuesioner-closed-icon-wrap" aria-hidden="true">🔒</div>
+      <div class="kuesioner-closed-badge">Periode Pengisian Ditutup</div>
+      <h2 id="kuesionerClosedDialogTitle" class="kuesioner-closed-title">Waktu Pengisian Kuesioner Budget 2027 Sudah Ditutup</h2>
+    </div>
+    <div class="kuesioner-closed-body">
+      <div class="kuesioner-closed-msg-box">
+        <p id="kuesionerClosedNoticeMessage" class="kuesioner-closed-msg">
+          Waktu pengisian Kuesioner Budget 2027 sudah ditutup. Silakan hubungi tim Finance / Admin apabila memerlukan akses revisi.
+        </p>
+      </div>
+      <p id="kuesionerClosedNoticeTime" class="kuesioner-closed-time"></p>
+
+      <div class="kuesioner-closed-admin-box">
+        <div style="font-weight:800; color:var(--primary-dark); font-size:.98rem; margin-bottom:4px;">🔑 Akses Khusus Admin</div>
+        <p class="muted" style="margin:0 0 12px 0; font-size:.85rem;">Bagi Admin yang sudah memiliki password akses, silakan login di bawah ini untuk tetap membuka kuesioner.</p>
+        <label for="inputKuesionerAdminPassword" style="font-size:.84rem; font-weight:700;">Password Akses Admin</label>
+        <div class="kuesioner-closed-admin-row">
+          <input type="password" id="inputKuesionerAdminPassword" placeholder="Masukkan password akses admin..." autocomplete="current-password" onkeydown="if(event.key==='Enter'){ event.preventDefault(); unlockKuesionerDenganPasswordAdmin(); }" style="flex:1; min-width:200px; padding:11px 14px; font-size:.95rem;">
+          <button class="btn btn-outline" type="button" onclick="toggleKuesionerAdminPwVisibility()" title="Tampilkan / Sembunyikan Password" style="padding:10px 14px;">👁️</button>
+          <button class="btn btn-primary" type="button" id="btnUnlockKuesionerAdmin" onclick="unlockKuesionerDenganPasswordAdmin()" style="padding:11px 20px; font-size:.94rem;">🔓 Login Akses Admin</button>
+        </div>
+        <div id="errKuesionerAdminUnlock" class="err-msg" style="margin-top:8px; min-height:18px; font-size:.86rem;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+  <div id="kuesionerAdminModeBanner" class="card" hidden style="border-left:5px solid #059669; background:#ecfdf5; padding:12px 18px; margin-bottom:16px;">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+      <div>
+        <strong style="color:#065f46; font-size:.94rem;">🔓 Mode Akses Admin Aktif — Periode Kuesioner Sedang Ditutup untuk Umum</strong>
+        <div class="muted" style="font-size:.82rem; color:#047857; margin-top:2px;">Anda dapat melihat, mengedit, dan menyimpan perubahan kuesioner menggunakan hak akses Admin.</div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a class="btn btn-outline btn-sm" href="settings.html">⚙️ Buka Setting Periode</a>
+        <button class="btn btn-outline btn-sm" type="button" onclick="kunciKembaliKuesioner()">🔒 Kunci Kembali</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="kuesionerMainCardForm">
+    <h2>📝 Isi Kuesioner Kebutuhan Budget Tahun 2027</h2>
+    <p class="muted">Kuesioner ini meminta setiap <b>Departemen</b> dan <b>Proyek</b> mengisi kebutuhan budget 2027 untuk nama akun yang telah ditentukan bagi departemen tersebut.</p>
+
+    <div class="keterangan">
+      <strong>Cara pengisian:</strong><br>
+      1. Pilih Departemen dan Proyek Anda, lalu isi Nama Pengisi.<br>
+      2. Untuk nama akun yang dibutuhkan, klik tombol <strong>"Detail Item"</strong> untuk menambahkan rencana barang/jasa per bulan. Nilai akan otomatis masuk ke kolom bulanan.<br>
+      3. Akun yang tidak digunakan tahun depan boleh dibiarkan kosong (0) tanpa perlu dicentang.<br>
+      4. Kolom kanan menampilkan referensi Budget 2026 sebagai patokan.<br>
+      5. Isian akan tersimpan otomatis secara berkala di halaman ini. Tekan <strong>"Simpan Kuesioner"</strong> kapan saja untuk memastikan data terkirim ke server.
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label>Departemen <span style="color:var(--danger)">*</span></label>
+      <div id="modalHargaGlobal" class="modal" aria-hidden="true">
+        <div class="modal-content price-global-dialog" role="dialog" aria-modal="true" aria-labelledby="judulHargaGlobal">
+          <div class="modal-header">
+            <h3 id="judulHargaGlobal">Terapkan Harga ke Item Serupa</h3>
+            <button class="close" type="button" aria-label="Tutup" onclick="tutupHargaGlobal()">&times;</button>
+          </div>
+          <div class="modal-body">
+            <p class="muted">Harga baru diterapkan ke item dengan akun, nama, keterangan, dan satuan yang sama pada semua kuesioner tersimpan.</p>
+            <div id="identitasHargaGlobal" class="price-global-match"></div>
+            <label for="inputHargaGlobal">Harga satuan baru</label>
+            <input id="inputHargaGlobal" type="number" min="0" step="1000">
+            <div id="statusHargaGlobal" class="muted" aria-live="polite"></div>
+            <div id="ringkasanHargaGlobal" class="price-global-summary" hidden></div>
+          </div>
+          <div class="modal-footer price-global-actions">
+            <button class="btn btn-outline" id="btnPreviewHargaGlobal" type="button" onclick="previewHargaGlobal()">Hitung Pratinjau</button>
+            <button class="btn btn-danger" id="btnApplyHargaGlobal" type="button" onclick="applyHargaGlobal()" disabled>Terapkan Global</button>
+            <button class="btn btn-outline" id="btnUndoHargaGlobal" type="button" onclick="undoHargaGlobal()" hidden>Batalkan Perubahan</button>
+          </div>
+        </div>
+      </div>
+
+        <select id="departemen" required></select>
+      </div>
+      <div>
+        <label>Proyek <span style="color:var(--danger)">*</span></label>
+        <select id="proyek" required>
+          <option value="">-- Pilih Proyek --</option>
+        </select>
+      </div>
+    </div>
+    <div id="statusSubmission" class="muted" aria-live="polite" style="min-height:20px; margin-top:8px;"></div>
+    <div class="grid-2">
+      <div>
+        <label>Nama Pengisi <span style="color:var(--danger)">*</span></label>
+        <input type="text" id="nama_pengisi" required placeholder="Nama lengkap Anda">
+      </div>
+      <div>
+        <label>Email / Kontak</label>
+        <input type="email" id="email" placeholder="email@perusahaan.com">
+      </div>
+    </div>
+    <div>
+      <label>Catatan Tambahan</label>
+      <textarea id="catatan" rows="2" placeholder="Catatan khusus terkait kebutuhan budget 2027..."></textarea>
+    </div>
+  </div>
+
+  <div class="card" id="kuesionerMainCardTable">
+    <h2>💰 Detail Kebutuhan Biaya per Akun per Bulan (2027)</h2>
+    <div class="live-summary-bar" id="liveSummaryBar">
+      <div class="live-stat"><div class="live-stat-l">Total Budget 2027</div><div class="live-stat-v" id="liveTotalRp">Rp 0</div></div>
+      <div class="live-stat" style="border-top:3px solid #0284c7;"><div class="live-stat-l">Total Asset Dibeli</div><div class="live-stat-v" id="liveTotalAssetRp" style="color:#0369a1;">Rp 0</div></div>
+      <div class="live-stat stat-green"><div class="live-stat-l">Akun Terisi</div><div class="live-stat-v" id="liveAkunCount">0 / 0</div></div>
+      <div class="live-stat stat-indigo"><div class="live-stat-l">Baris Detail Item</div><div class="live-stat-v" id="liveItemRows">0 item</div></div>
+      <div class="live-stat stat-amber"><div class="live-stat-l">Ter-mapping COA GL</div><div class="live-stat-v" id="liveGlCoverage">0 / 0</div></div>
+    </div>
+    <div class="row-actions">
+      <button class="btn btn-outline btn-sm" type="button" onclick="bukaRiwayatTransaksi()">🧾 Lihat Riwayat Transaksi 2026</button>
+      <button class="btn btn-outline btn-sm" type="button" onclick="downloadTemplateExcel()">📥 Download Template Excel</button>
+      <button class="btn btn-indigo btn-sm" type="button" onclick="downloadTemplateMultiProyekExcel()" title="Download 1 file Excel untuk mengisi banyak proyek sekaligus dalam 1 departemen">📑 Download Template Multi-Proyek</button>
+      <button class="btn btn-primary btn-sm" type="button" onclick="document.getElementById('inputImportExcel').click()" title="Mendukung Template 1 Proyek, Template Multi-Proyek, Export Kuesioner, maupun Export Admin">📤 Import dari Excel</button>
+      <input type="file" id="inputImportExcel" accept=".xlsx" style="display:none" onchange="importDariExcel(this)">
+      <button class="btn btn-success btn-sm" type="button" onclick="exportKuesionerExcel()">📊 Export Data Kuesioner (.xlsx)</button>
+      <button class="btn btn-indigo btn-sm" type="button" onclick="bukaModalBackupRestore('backup')">💾 Backup All Data (.json)</button>
+      <button class="btn btn-amber btn-sm" type="button" onclick="bukaModalBackupRestore('restore')">♻️ Restore Data (.json)</button>
+      <button class="btn btn-primary btn-sm" type="button" id="btnMoveAllDeptKuesioner" onclick="bukaModalMoveAllDept()" title="Pindahkan seluruh akun beserta daftar item kuesioner ini ke Departemen lain">🏢 Pindah Semua ke Dept Lain</button>
+      <button class="btn btn-outline btn-sm" type="button" onclick="kosongkanSemua()">🗑️ Kosongkan semua</button>
+    </div>
+    <div class="table-toolbar">
+      <div class="search-box">
+        <input type="search" id="searchAkunKuesioner" placeholder="🔍 Cari Nama Akun, No. Akun GL, atau Kategori..." oninput="setAkunFilterSearch(this.value)">
+      </div>
+      <div class="chip-group" id="filterAkunChips">
+        <button class="chip-filter active" type="button" data-filter="all" onclick="setAkunFilterMode('all')">Semua Akun</button>
+        <button class="chip-filter" type="button" data-filter="filled" onclick="setAkunFilterMode('filled')">Sudah Diisi</button>
+        <button class="chip-filter" type="button" data-filter="empty" onclick="setAkunFilterMode('empty')">Belum Diisi</button>
+      </div>
+    </div>
+    <div class="tabel-wrap">
+      <table id="tabelAkun">
+        <thead>
+          <tr>
+            <th style="width:265px;">Nama Akun &amp; COA GL</th>
+            <th style="width:100px;">Kategori</th>
+            <th class="mon" style="text-align:center;">Jan</th>
+            <th class="mon" style="text-align:center;">Feb</th>
+            <th class="mon" style="text-align:center;">Mar</th>
+            <th class="mon" style="text-align:center;">Apr</th>
+            <th class="mon" style="text-align:center;">Mei</th>
+            <th class="mon" style="text-align:center;">Jun</th>
+            <th class="mon" style="text-align:center;">Jul</th>
+            <th class="mon" style="text-align:center;">Ags</th>
+            <th class="mon" style="text-align:center;">Sep</th>
+            <th class="mon" style="text-align:center;">Okt</th>
+            <th class="mon" style="text-align:center;">Nov</th>
+            <th class="mon" style="text-align:center;">Des</th>
+            <th class="mon total-col" style="text-align:center;">Total/Tahun</th>
+            <th style="width:120px; text-align:center;">Aksi</th>
+            <th style="width:170px; text-align:center;">Referensi 2026</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyAkun"></tbody>
+      </table>
+    </div>
+    <div id="validasi" style="margin:10px 0; min-height:24px;"></div>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-top:10px; gap:8px;">
+      <span id="autoSaveStatus" class="muted" style="font-size:.85rem;" aria-live="polite"></span>
+      <button class="btn btn-success" id="btnSimpan" onclick="simpan()">💾 Simpan Kuesioner</button>
+    </div>
+    <div id="pesan" style="margin-top:10px; min-height: 24px;"></div>
+  </div>
+
+  <p class="muted" style="text-align:center;">Data akan disimpan dan dapat diproses secara terpusat melalui halaman <a href="admin.html">Admin / Ringkasan</a> &nbsp;|&nbsp; <a href="prices.html">💲 Pengaturan Harga Global</a> &nbsp;|&nbsp; <a href="settings.html">⚙️ Setting Departemen & Proyek</a>.</p>
+
+</div>
+
+<div id="modalRiwayat" class="modal" aria-hidden="true">
+  <div class="modal-content modal-history" role="dialog" aria-modal="true" aria-labelledby="judulRiwayat">
+    <div class="modal-header">
+      <h3 id="judulRiwayat">Riwayat Transaksi 2026</h3>
+      <button class="close" type="button" aria-label="Tutup riwayat" onclick="tutupRiwayatTransaksi()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p class="muted">Data ini hanya sebagai referensi dan tidak mengubah isian budget 2027.</p>
+      <div class="history-filters">
+        <label for="filterHistoryAccount">Nama Akun</label>
+        <select id="filterHistoryAccount"></select>
+        <label for="searchHistory">Cari transaksi</label>
+        <input type="search" id="searchHistory" placeholder="Cari keterangan, nomor, pihak, proyek..." autocomplete="off">
+      </div>
+      <div id="historyStatus" class="muted" aria-live="polite"></div>
+      <div class="history-table-wrap">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Tanggal</th><th>Bulan</th><th>No. Akun</th><th>Nama Akun</th><th>Tipe Akun</th>
+              <th>Keterangan</th><th>Sumber</th><th>No. Sumber</th><th>Debit</th><th>Kredit</th>
+              <th>Saldo (Rp)</th><th>Saldo</th><th>Nama Pelanggan/Pemasok</th>
+              <th>Departemen</th><th>Proyek</th><th>Nilai Rekonsiliasi</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyHistory"><tr><td colspan="16">Pilih departemen untuk memuat transaksi.</td></tr></tbody>
+        </table>
+      </div>
+      <div class="history-pagination">
+        <span id="historyPageStatus" class="muted"></span>
+        <div>
+          <button class="btn btn-outline btn-sm" id="historyPrev" type="button" onclick="ubahHalamanRiwayat(-1)">Sebelumnya</button>
+          <button class="btn btn-outline btn-sm" id="historyNext" type="button" onclick="ubahHalamanRiwayat(1)">Berikutnya</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Detail Item -->
+<div id="modalDetail" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <div>
+        <h3 id="modalJudulAkun">Detail Item - Akun</h3>
+        <div style="font-size:.78rem; color:rgba(255,255,255,0.88); margin-top:2px;">Isi item baru pada form bagian atas, lalu daftar item yang sudah ditambahkan tersusun rapi dalam tabel di bawahnya.</div>
+      </div>
+      <span class="close" onclick="tutupModalDetail()">&times;</span>
+    </div>
+    <div class="modal-body">
+      <div class="detail-topbar-strip">
+        <div id="modalDetailGlInfo" class="price-global-match" style="margin:0; flex:1; min-width:260px; display:flex; flex-wrap:wrap; align-items:center; gap:8px;"></div>
+        <div id="detailMoveBar" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:7px 12px;">
+          <span style="font-size:.82rem; font-weight:700; color:var(--primary-dark);">🔄 Pindah Semua Item ke:</span>
+          <select id="selectMoveAllAkun" style="width:auto; min-width:210px; padding:5px 10px; font-size:.82rem;"></select>
+          <button class="btn btn-outline btn-sm" type="button" onclick="pindahSemuaItemKeAkun()">Pindah Semua</button>
+          <span style="color:#cbd5e1;">|</span>
+          <span style="font-size:.82rem; font-weight:700; color:#0f766e;">🏢 Pindah Dept:</span>
+          <select id="selectMoveAllDept" style="width:auto; min-width:155px; padding:5px 10px; font-size:.82rem;"></select>
+          <button class="btn btn-outline btn-sm" type="button" onclick="bukaModalMoveDept(null)">Pindah Dept</button>
+        </div>
+      </div>
+      <div id="statusDetailMove" style="font-size:.84rem;" aria-live="polite"></div>
+
+      <!-- FORM INPUT ITEM BARU (ATAS) -->
+      <div id="detailAddPanel" class="detail-add-panel">
+        <div class="detail-add-panel-head">
+          <div class="detail-add-title">
+            <span id="detailFormModeTitle">➕ Tambah Item Baru</span>
+            <span id="newDetailAssetBadge"></span>
+          </div>
+          <div class="detail-subtotal-pill" id="detailFormPreview">
+            <span class="muted">Per Bulan:</span> <b>Rp 0</b>
+            <span style="color:#cbd5e1;">|</span>
+            <span class="muted">Total Tahun:</span> <b style="color:#1d4ed8;">Rp 0</b>
+          </div>
+        </div>
+        <div class="detail-form-grid-top">
+          <div class="detail-field">
+            <label for="newDetailNama">Nama Item / Barang *</label>
+            <input type="text" id="newDetailNama" placeholder="Contoh: Bor Tekiro / Sewa Triton / Kertas A4" oninput="updateDetailFormPreview()">
+          </div>
+          <div class="detail-field">
+            <label for="newDetailKet">Keterangan / Spesifikasi / Alasan</label>
+            <input type="text" id="newDetailKet" placeholder="Spesifikasi, ukuran, lokasi, atau alasan kebutuhan">
+          </div>
+          <div class="detail-field">
+            <label for="newDetailQty">Qty *</label>
+            <input type="number" id="newDetailQty" min="0" step="1" value="1" class="mon" style="text-align:right; font-weight:700;" oninput="updateDetailFormPreview()">
+          </div>
+          <div class="detail-field">
+            <label for="newDetailSatuan">Satuan</label>
+            <select id="newDetailSatuan">
+              <option value="PCS">PCS</option>
+              <option value="UNIT" selected>UNIT</option>
+              <option value="BOX">BOX</option>
+              <option value="PACK">PACK</option>
+              <option value="PAKET">PAKET</option>
+              <option value="SET">SET</option>
+              <option value="RIM">RIM</option>
+              <option value="DUS">DUS</option>
+              <option value="ROLL">ROLL</option>
+              <option value="BOTOL">BOTOL</option>
+              <option value="KALENG">KALENG</option>
+              <option value="GALON">GALON</option>
+              <option value="TABUNG">TABUNG</option>
+              <option value="PAIL">PAIL</option>
+              <option value="DRUM">DRUM</option>
+              <option value="JERIGEN">JERIGEN</option>
+              <option value="LITER">LITER</option>
+              <option value="KG">KG</option>
+              <option value="GRAM">GRAM</option>
+              <option value="TON">TON</option>
+              <option value="METER">METER</option>
+              <option value="M2">M2</option>
+              <option value="M3">M3</option>
+              <option value="BATANG">BATANG</option>
+              <option value="LEMBAR">LEMBAR</option>
+              <option value="PASANG">PASANG</option>
+              <option value="BULAN">BULAN</option>
+              <option value="TAHUN">TAHUN</option>
+              <option value="HARI">HARI</option>
+              <option value="JAM">JAM</option>
+              <option value="ORANG">ORANG</option>
+              <option value="TITIK">TITIK</option>
+              <option value="LS">LS</option>
+              <option value="LOT">LOT</option>
+              <option value="TRIP">TRIP</option>
+              <option value="RIT">RIT</option>
+              <option value="KALI">KALI</option>
+            </select>
+          </div>
+          <div class="detail-field">
+            <label for="newDetailHarga">Harga Satuan (Rp) *</label>
+            <input type="number" id="newDetailHarga" min="0" step="1000" value="0" class="mon" style="text-align:right; font-weight:700;" oninput="updateDetailFormPreview()">
+            <div class="field-rp-hint" id="newDetailHargaHint">= Rp 0</div>
+          </div>
+          <div class="detail-field">
+            <label for="newDetailBulan">Bulan (Angka 01–12)</label>
+            <select id="newDetailBulan" onchange="updateDetailFormPreview()">
+              <option value="setiap_bulan">Setiap Bulan (01–12)</option>
+              <option value="jan" selected>01 - Jan</option>
+              <option value="feb">02 - Feb</option>
+              <option value="mar">03 - Mar</option>
+              <option value="apr">04 - Apr</option>
+              <option value="mei">05 - Mei</option>
+              <option value="jun">06 - Jun</option>
+              <option value="jul">07 - Jul</option>
+              <option value="ags">08 - Ags</option>
+              <option value="sep">09 - Sep</option>
+              <option value="okt">10 - Okt</option>
+              <option value="nov">11 - Nov</option>
+              <option value="des">12 - Des</option>
+            </select>
+          </div>
+        </div>
+        <div class="detail-form-grid-bottom">
+          <div class="detail-field">
+            <label for="newDetailPihak">Nama Pelanggan / Pemasok</label>
+            <input type="text" id="newDetailPihak" list="datalistPemasok" placeholder="Ketik / pilih nama supplier / vendor (opsional)">
+          </div>
+          <div class="detail-field">
+            <label for="newDetailNoSumber">Nomor Sumber (Realisasi)</label>
+            <input type="text" id="newDetailNoSumber" class="mon" placeholder="Opsional (cth: GMI-A23988)">
+          </div>
+          <div class="detail-field">
+            <label for="newDetailNoAkun">No. Akun GL</label>
+            <input type="text" id="newDetailNoAkun" list="datalistGlNoAkun" class="mon" placeholder="No. Akun" oninput="onNewDetailNoAkunInput()">
+          </div>
+          <div class="detail-field">
+            <label for="newDetailTipeAkun">Tipe Akun GL</label>
+            <select id="newDetailTipeAkun"></select>
+          </div>
+          <div class="detail-field">
+            <label for="newDetailCompareLini">🏷️ Penanda Budget Compare (LV / Manpower)</label>
+            <select id="newDetailCompareLini">
+              <option value="">Otomatis (Ikuti Akun / Default)</option>
+              <option value="LV">🚗 Budget LV (Sewa Kendaraan)</option>
+              <option value="MANPOWER">👷 Budget Manpower (HR Salary)</option>
+              <option value="UMUM">⚙️ Operasional Umum (AC Part / Electrical)</option>
+            </select>
+          </div>
+          <div class="detail-form-actions">
+            <button class="btn btn-outline btn-sm" type="button" id="btnCancelEditDetail" onclick="cancelEditDetailForm()" hidden>✕ Batal Edit</button>
+            <button class="btn btn-outline btn-sm" type="button" onclick="resetDetailForm(true)">↺ Reset</button>
+            <button class="btn btn-primary" type="button" id="btnSubmitDetailForm" onclick="submitDetailForm()">➕ Tambahkan ke Daftar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TABEL DAFTAR ITEM YANG SUDAH DITAMBAHKAN (BAWAH) -->
+      <div class="detail-added-section">
+        <div class="detail-added-head">
+          <h4>📋 Daftar Item yang Sudah Ditambahkan <span id="detailCountSummary" class="badge-count-pill" style="font-size:.78rem;">0 Item</span></h4>
+          <span class="muted" style="font-size:.78rem;">Klik <b>✏️ Edit</b> pada baris untuk mengubah isi item di form atas.</span>
+        </div>
+        <div class="detail-added-table-wrap">
+          <table id="tabelDetailAdded">
+            <thead>
+              <tr>
+                <th style="width:105px; text-align:center;">ID Budget</th>
+                <th style="width:38px; text-align:center;">No</th>
+                <th style="min-width:205px;">Nama Item / Barang &amp; Keterangan</th>
+                <th style="min-width:140px;">Pelanggan / Pemasok</th>
+                <th style="min-width:120px; text-align:center;">Nomor Sumber</th>
+                <th style="min-width:150px;">GL (No. &amp; Tipe Akun)</th>
+                <th style="width:92px; text-align:center;">Bulan</th>
+                <th style="width:95px; text-align:right;">Qty &amp; Satuan</th>
+                <th style="width:120px; text-align:right;">Harga Satuan</th>
+                <th style="width:120px; text-align:right;">Total / Bulan</th>
+                <th style="width:125px; text-align:right;">Total / Tahun</th>
+                <th style="width:165px;">Pindah Akun</th>
+                <th style="width:185px; text-align:center;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyDetailAdded"></tbody>
+            <tfoot id="tfootDetailAdded"></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer detail-modal-footer">
+      <div class="detail-footer-left">
+        <span id="totalDetail" class="detail-total-badge">Total Tahunan Akun: Rp 0</span>
+      </div>
+      <div class="detail-footer-right">
+        <button class="btn btn-outline" type="button" onclick="tutupModalDetail()">Tutup</button>
+        <button class="btn btn-success" type="button" onclick="simpanDetailItem()">💾 Simpan &amp; Selesai</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Password Pindah Semua Item -->
+<div id="modalPasswordMoveAll" class="modal" aria-hidden="true" style="z-index:1200;">
+  <div class="modal-content" style="max-width:460px; width:94vw; height:auto; margin:12vh auto;" role="dialog" aria-modal="true" aria-labelledby="judulPasswordMoveAll">
+    <div class="modal-header">
+      <h3 id="judulPasswordMoveAll">🔐 Proteksi Pindah Semua Item</h3>
+      <button class="close" type="button" aria-label="Tutup" onclick="tutupModalPasswordMoveAll()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:18px 20px;">
+      <p id="descPasswordMoveAll" style="margin:0 0 12px 0; font-size:.9rem; color:var(--text);"></p>
+      <label for="inputMoveAllPassword" style="font-size:.82rem; font-weight:700; display:block; margin-bottom:4px;">Masukkan Password Otorisasi:</label>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <input type="password" id="inputMoveAllPassword" placeholder="Ketik password..." autocomplete="off" onkeydown="if(event.key==='Enter'){ event.preventDefault(); konfirmasiPasswordMoveAll(); }">
+        <button class="btn btn-outline btn-sm" type="button" onclick="toggleMoveAllPasswordVisibility()" title="Tampilkan/Sembunyikan password">👁️</button>
+      </div>
+      <div id="errMoveAllPassword" class="err-msg" style="margin-top:8px; font-size:.84rem; min-height:18px;"></div>
+    </div>
+    <div class="modal-footer price-global-actions">
+      <button class="btn btn-outline" type="button" onclick="tutupModalPasswordMoveAll()">Batal</button>
+      <button class="btn btn-primary" type="button" onclick="konfirmasiPasswordMoveAll()">🔓 Konfirmasi &amp; Pindahkan Semua</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Pindah Tujuan Departemen (1 Item / Semua Item) -->
+<div id="modalMoveDept" class="modal" aria-hidden="true" style="z-index:1210;">
+  <div class="modal-content" style="max-width:580px; width:95vw; height:auto; margin:6vh auto;" role="dialog" aria-modal="true" aria-labelledby="judulMoveDept">
+    <div class="modal-header">
+      <h3 id="judulMoveDept">🏢 Pindahkan Item ke Departemen Tujuan</h3>
+      <button class="close" type="button" aria-label="Tutup" onclick="tutupModalMoveDept()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:18px 20px;">
+      <div id="infoMoveDept" class="price-global-match" style="margin-top:0; margin-bottom:12px;"></div>
+      <div class="grid-2" style="gap:10px;">
+        <div>
+          <label for="selectTargetMoveDept">Departemen Tujuan <span style="color:var(--danger)">*</span></label>
+          <select id="selectTargetMoveDept" onchange="onTargetMoveDeptChange()"></select>
+        </div>
+        <div>
+          <label for="selectTargetMoveProyek">Proyek Tujuan</label>
+          <select id="selectTargetMoveProyek" onchange="updateMoveDeptPreview()"></select>
+        </div>
+      </div>
+      <div style="margin-top:10px;">
+        <label for="selectTargetMoveDeptAkun">Akun Tujuan di Departemen Tersebut</label>
+        <select id="selectTargetMoveDeptAkun" onchange="updateMoveDeptPreview()"></select>
+      </div>
+      <div style="margin-top:10px;">
+        <label for="inputMoveDeptNote">Keterangan / Alasan Pindah (Opsional)</label>
+        <input type="text" id="inputMoveDeptNote" placeholder="Contoh: Beban peralatan operasional cabang masuk ke GA">
+      </div>
+      <div id="wrapMoveDeptPassword" style="margin-top:10px;" hidden>
+        <label for="inputMoveDeptPassword">🔐 Password Otorisasi (Admin / Pindah Data)</label>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input type="password" id="inputMoveDeptPassword" placeholder="Masukkan password otorisasi..." autocomplete="off">
+          <button class="btn btn-outline btn-sm" type="button" onclick="toggleMoveDeptPasswordVisibility()" title="Tampilkan/Sembunyikan password">👁️</button>
+        </div>
+      </div>
+      <div id="previewMoveDept" class="keterangan" style="margin-top:12px; font-size:.82rem;"></div>
+      <div id="errMoveDept" class="err-msg" style="margin-top:8px; font-size:.84rem; min-height:18px;"></div>
+    </div>
+    <div class="modal-footer price-global-actions">
+      <button class="btn btn-outline" type="button" onclick="tutupModalMoveDept()">Batal</button>
+      <button class="btn btn-success" type="button" id="btnConfirmMoveDept" onclick="eksekusiMoveDept()">🏢 Pindahkan ke Departemen Tujuan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Pindahkan Semua Isian Kuesioner ke Departemen Lain -->
+<div id="modalMoveAllDeptKuesioner" class="modal" aria-hidden="true" style="z-index:1170;">
+  <div class="modal-content modal-history" style="max-width:780px; width:95vw; height:auto; max-height:90vh;" role="dialog" aria-modal="true" aria-labelledby="judulMoveAllDeptKuesioner">
+    <div class="modal-header">
+      <h3 id="judulMoveAllDeptKuesioner">🏢 Pindahkan Semua Isian Kuesioner ke Departemen Lain</h3>
+      <button class="close" type="button" aria-label="Tutup" onclick="tutupModalMoveAllDept()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:18px 20px; overflow-y:auto;">
+      <div id="infoMoveAllDept" class="price-global-match" style="margin-top:0; font-size:.86rem;"></div>
+      <div class="grid-2" style="margin-top:12px;">
+        <div>
+          <label for="selectTargetMoveAllDeptAll">Departemen Tujuan <span style="color:var(--danger)">*</span></label>
+          <select id="selectTargetMoveAllDeptAll" onchange="onTargetMoveAllDeptChange()"></select>
+        </div>
+        <div>
+          <label for="selectTargetMoveAllProyekAll">Proyek Tujuan <span style="color:var(--danger)">*</span></label>
+          <select id="selectTargetMoveAllProyekAll" onchange="updateMoveAllDeptPreview()"></select>
+        </div>
+      </div>
+      <div style="margin-top:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+          <label style="margin:0; font-weight:700; font-size:.84rem; color:var(--primary-dark);">Daftar Akun &amp; Item yang Akan Dipindahkan:</label>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button type="button" class="btn btn-outline btn-xs" onclick="toggleAllMoveAllDeptAccounts(true)">☑️ Pilih Semua</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="toggleAllMoveAllDeptAccounts(false)">⬜ Kosongkan</button>
+          </div>
+        </div>
+        <div id="listMoveAllDeptAccounts" style="max-height:220px; overflow-y:auto; border:1px solid var(--border); border-radius:8px; background:#fff;"></div>
+      </div>
+      <div style="margin-top:10px;">
+        <label for="inputMoveAllDeptNote">Catatan / Alasan Pindah (Opsional)</label>
+        <input type="text" id="inputMoveAllDeptNote" placeholder="Contoh: Konsolidasi pengajuan proyek cabang ke departemen tujuan">
+      </div>
+      <div style="margin-top:10px;">
+        <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-size:.84rem; font-weight:600;">
+          <input type="checkbox" id="chkSwitchToTargetDeptAfterMove" checked style="width:auto; margin:0;">
+          Langsung buka Departemen &amp; Proyek Tujuan setelah pemindahan berhasil
+        </label>
+      </div>
+      <div id="previewMoveAllDept" class="keterangan" style="margin-top:12px; font-size:.82rem;"></div>
+      <div id="errMoveAllDept" class="err-msg" style="margin-top:8px; font-size:.84rem; min-height:18px;"></div>
+    </div>
+    <div class="modal-footer price-global-actions">
+      <button class="btn btn-outline" type="button" onclick="tutupModalMoveAllDept()">Batal</button>
+      <button class="btn btn-success" type="button" id="btnConfirmMoveAllDept" onclick="eksekusiMoveAllDept()">🏢 Pindahkan Semua Isian ke Dept Tujuan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Preview Import Excel Sebelum Masuk Kuesioner -->
+<div id="modalPreviewImportExcel" class="modal" aria-hidden="true" style="z-index:1150;">
+  <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="judulPreviewImportExcel">
+    <div class="modal-header">
+      <div>
+        <h3 id="judulPreviewImportExcel" style="margin:0;">📤 Preview Data Import Excel Kuesioner</h3>
+        <div id="subPreviewImportExcel" style="font-size:.8rem;color:rgba(255,255,255,.88);margin-top:2px;"></div>
+      </div>
+      <button class="close" type="button" aria-label="Tutup preview import" onclick="tutupModalPreviewImport()">&times;</button>
+    </div>
+    <div class="modal-body import-preview-body">
+      <div id="importPreviewKpi" class="sync-summary-grid" style="margin-top:0;"></div>
+
+      <div id="importMultiProyekBar" class="import-multi-bar" hidden>
+        <div class="import-multi-meta-grid">
+          <div>
+            <label for="importMultiNamaPengisi">Nama Pengisi (untuk semua proyek) <span style="color:var(--danger)">*</span></label>
+            <input type="text" id="importMultiNamaPengisi" placeholder="Masukkan nama pengisi...">
+          </div>
+          <div>
+            <label for="importMultiEmail">Email / Kontak</label>
+            <input type="email" id="importMultiEmail" placeholder="email@perusahaan.com (opsional)">
+          </div>
+          <div>
+            <label for="importMultiCatatan">Catatan Tambahan</label>
+            <input type="text" id="importMultiCatatan" placeholder="Catatan import multi-proyek (opsional)">
+          </div>
+        </div>
+        <div class="import-multi-chips-wrap">
+          <span style="font-size:.76rem;font-weight:700;color:var(--primary-dark);">Proyek Terdeteksi:</span>
+          <div id="importMultiProyekChips" class="import-multi-chips"></div>
+        </div>
+      </div>
+
+      <div id="importPreviewWarningsBox" class="import-preview-warn-box" hidden></div>
+
+      <div class="table-toolbar" style="margin-bottom:0;">
+        <div class="import-mode-group">
+          <label for="selectImportMode" style="margin:0;font-size:.8rem;font-weight:700;color:var(--primary-dark);">Mode Penerapan:</label>
+          <select id="selectImportMode" onchange="renderImportPreviewTable()">
+            <option value="upsert">🔄 Update yg Sudah Ada + Tambah Baru (Disarankan)</option>
+            <option value="replace">♻️ Timpa Penuh Akun yg Ada di Excel</option>
+            <option value="skip_existing" id="optImportSkipExisting" hidden>⏭️ Lewati Proyek yg Sudah Ada (Simpan Proyek Baru Saja)</option>
+          </select>
+        </div>
+        <div class="import-mode-group" id="importMultiProyekFilterWrap" hidden>
+          <label for="selectImportPreviewProyek" style="margin:0;font-size:.8rem;font-weight:700;color:var(--primary-dark);">Proyek:</label>
+          <select id="selectImportPreviewProyek" onchange="setImportPreviewProyekFilter(this.value)"></select>
+        </div>
+        <div class="search-box" style="min-width:210px;">
+          <input type="search" id="importPreviewSearch" placeholder="🔍 Cari proyek, akun, item, pemasok, bulan..." oninput="renderImportPreviewTable()">
+        </div>
+        <div class="chip-group">
+          <button type="button" class="chip-filter active" data-impfilter="all" onclick="setImportPreviewFilter('all')">Semua</button>
+          <button type="button" class="chip-filter" data-impfilter="asset" onclick="setImportPreviewFilter('asset')">Asset (&ge; Threshold)</button>
+          <button type="button" class="chip-filter" data-impfilter="skip" onclick="setImportPreviewFilter('skip')">Skip = YA</button>
+          <button type="button" class="chip-filter" data-impfilter="overwrite" onclick="setImportPreviewFilter('overwrite')">Update / Timpa Lama</button>
+        </div>
+      </div>
+
+      <div class="detail-added-section" style="flex:1;min-height:0;">
+        <div class="detail-added-head">
+          <h4>📋 Tabel Preview Data yang Akan Diimpor <span id="importPreviewCountBadge" class="badge-count-pill">0 baris</span></h4>
+          <span class="muted" style="font-size:.78rem;">Periksa kesesuaian Proyek, Akun, GL, Pemasok, Asset, Qty, Harga &amp; Total sebelum menekan <b>OK, Terapkan Import</b>.</span>
+        </div>
+        <div class="detail-added-table-wrap">
+          <table id="tabelImportPreview" class="import-preview-table">
+            <thead>
+              <tr>
+                <th style="width:105px;text-align:center;">ID Budget</th>
+                <th style="width:38px;text-align:center;">No</th>
+                <th style="width:122px;">Status Import</th>
+                <th id="thImportPreviewProyek" style="min-width:145px;" hidden>Proyek</th>
+                <th style="width:120px;text-align:center;">Nomor Sumber</th>
+                <th style="min-width:185px;">Nama Akun</th>
+                <th style="min-width:150px;">No. Akun &amp; Tipe Akun</th>
+                <th style="min-width:135px;">Pelanggan / Pemasok</th>
+                <th style="width:90px;text-align:center;">Asset</th>
+                <th style="min-width:205px;">Nama Item &amp; Keterangan</th>
+                <th style="width:85px;text-align:center;">Bulan</th>
+                <th style="width:90px;text-align:right;">Qty &amp; Satuan</th>
+                <th style="width:115px;text-align:right;">Harga Satuan</th>
+                <th style="width:115px;text-align:right;">Total / Bulan</th>
+                <th style="width:125px;text-align:right;">Total / Tahun</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyImportPreview"></tbody>
+            <tfoot id="tfootImportPreview"></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer detail-modal-footer">
+      <div class="detail-footer-left">
+        <span id="importPreviewFooterHint" class="muted" style="font-size:.83rem;font-weight:600;">Data belum masuk ke kuesioner. Klik OK untuk melanjutkan import.</span>
+      </div>
+      <div class="detail-footer-right">
+        <button class="btn btn-outline" type="button" onclick="tutupModalPreviewImport()">✕ Batal</button>
+        <button class="btn btn-success" type="button" id="btnConfirmImportExcel" onclick="konfirmasiApplyImportExcel()">✅ OK, Terapkan Import</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Konfirmasi Yes / No (Hapus / Kosongkan) -->
+<div id="modalConfirmYesNo" class="modal" aria-hidden="true" style="z-index:1210;">
+  <div class="modal-content" style="max-width:440px; width:94vw; height:auto; margin:14vh auto;" role="dialog" aria-modal="true" aria-labelledby="judulConfirmYesNo">
+    <div class="modal-header" style="background:linear-gradient(135deg,#991b1b 0%,#dc2626 100%);">
+      <h3 id="judulConfirmYesNo">⚠️ Konfirmasi Hapus</h3>
+      <button class="close" type="button" aria-label="Tutup" onclick="resolveConfirmYesNo(false)">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:18px 20px;">
+      <p id="descConfirmYesNo" style="margin:0; font-size:.92rem; line-height:1.5; color:var(--text);"></p>
+    </div>
+    <div class="modal-footer price-global-actions">
+      <button class="btn btn-outline" type="button" id="btnConfirmNo" onclick="resolveConfirmYesNo(false)">Tidak (No)</button>
+      <button class="btn btn-danger" type="button" id="btnConfirmYes" onclick="resolveConfirmYesNo(true)">Ya (Yes), Hapus</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Backup All Data (.json) & Restore Data (.json) (Admin Role) -->
+<div id="modalBackupRestore" class="modal" aria-hidden="true" style="z-index:1250;">
+  <div class="modal-content" style="max-width:560px;width:95vw;height:auto;margin:8vh auto;" role="dialog" aria-modal="true" aria-labelledby="judulBackupRestore">
+    <div class="modal-header">
+      <h3 id="judulBackupRestore">💾 Backup &amp; Restore All Data (.json)</h3>
+      <button class="close" type="button" aria-label="Tutup" onclick="tutupModalBackupRestore()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:18px 20px;">
+      <div class="gl-tabs" style="margin-bottom:14px;">
+        <button type="button" class="gl-tab-btn active" id="tabBtnBackupMode" onclick="switchBackupRestoreTab('backup')">💾 Download Backup (.json)</button>
+        <button type="button" class="gl-tab-btn" id="tabBtnRestoreMode" onclick="switchBackupRestoreTab('restore')">♻️ Restore Data (.json)</button>
+      </div>
+
+      <div id="panelBackupInfo">
+        <div class="keterangan" style="margin-bottom:12px;">
+          <strong>Backup All Data (.json):</strong><br>
+          Mengunduh seluruh data sistem secara utuh dalam format <code>.json</code> (seluruh pengisian Kuesioner 2027 semua Departemen &amp; Proyek, Pengaturan Departemen/Proyek/Akun, Aturan Asset &amp; Depresiasi, Master GL kustom, serta Riwayat Audit).
+        </div>
+      </div>
+
+      <div id="panelRestoreInfo" style="display:none;">
+        <div class="keterangan" style="margin-bottom:12px;border-left-color:#d97706;background:#fffbeb;">
+          <strong>Restore Data dari File (.json):</strong><br>
+          Pilih file <code>.json</code> hasil backup untuk memulihkan data kuesioner, pengaturan departemen/proyek, dan histori sistem.
+        </div>
+        <div class="detail-field" style="margin-bottom:10px;">
+          <label for="inputRestoreJsonFile">1. Pilih File Backup (.json)</label>
+          <input type="file" id="inputRestoreJsonFile" accept=".json,application/json" onchange="handleRestoreFilePreview(this)">
+        </div>
+        <div id="restoreFileSummaryBox" class="price-global-match" style="display:none;margin-bottom:10px;font-size:.82rem;"></div>
+        <div class="detail-field" style="margin-bottom:12px;">
+          <label for="selectRestoreDataMode">2. Mode Pemulihan (Restore)</label>
+          <select id="selectRestoreDataMode">
+            <option value="replace">Pulihkan Penuh / Timpa Semua Data Saat Ini (Default)</option>
+            <option value="merge">Gabungkan (Merge) dengan Data yang Sudah Ada</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="detail-field">
+        <label for="inputBackupRestorePassword">🔐 Password Otorisasi (Wajib untuk Download Backup &amp; Restore):</label>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input type="password" id="inputBackupRestorePassword" placeholder="Masukkan password otorisasi..." autocomplete="off" onkeydown="if(event.key==='Enter'){ event.preventDefault(); eksekusiBackupRestore(); }">
+          <button class="btn btn-outline btn-sm" type="button" onclick="toggleBackupRestorePasswordVisibility()" title="Tampilkan/Sembunyikan password">👁️</button>
+        </div>
+      </div>
+      <div id="errBackupRestore" class="err-msg" style="margin-top:8px;font-size:.84rem;min-height:18px;"></div>
+    </div>
+    <div class="modal-footer price-global-actions">
+      <button class="btn btn-outline" type="button" onclick="tutupModalBackupRestore()">Batal</button>
+      <button class="btn btn-primary" type="button" id="btnSubmitBackupRestore" onclick="eksekusiBackupRestore()">💾 Download Backup (.json)</button>
+    </div>
+  </div>
+</div>
+
+<datalist id="datalistPemasok"></datalist>
+<datalist id="datalistGlNoAkun"></datalist>
+<div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+<script src="auth.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

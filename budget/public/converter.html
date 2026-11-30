@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Converter Excel Lokal ke Template Kuesioner 2027</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-brand">
+    <h1>🔄 Converter Excel Budget 2027</h1>
+    <div class="chip">Konverter Lokal &nbsp;|&nbsp; <span data-company-name></span></div>
+  </div>
+  <nav class="top-nav" aria-label="Navigasi utama">
+    <a class="nav-pill" href="index.html">📝 Kuesioner</a>
+    <a class="nav-pill active" href="converter.html">🔄 Converter</a>
+    <a class="nav-pill" href="admin.html">📊 Admin</a>
+    <a class="nav-pill" href="compare.html">⚖️ Compare Profit</a>
+    <a class="nav-pill" href="purchasing.html">🛒 Purchasing</a>
+    <a class="nav-pill" href="prices.html">💲 Harga Global</a>
+    <a class="nav-pill" href="ppt.html">📽️ PowerPoint</a>
+    <a class="nav-pill" href="settings.html">⚙️ Setting</a>
+  </nav>
+</div>
+
+<div class="container">
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
+      <div>
+        <h2 style="margin-bottom:6px;">🔄 Converter Format Excel Bebas &rarr; Template Import Kuesioner</h2>
+        <p class="muted" style="margin:0;">Upload file Excel atau CSV dengan susunan kolom berbeda. Sistem mengidentifikasi <b>Qty &amp; Satuan</b> secara presisi, melengkapi <b>Harga Satuan (dari History Input 2027, Riwayat GL 2026, atau Internet)</b>, memetakan <b>Departemen &amp; Nama Akun</b> secara terpisah, serta menjaga kesesuaian jumlah <code>SUM(Qty)</code> dan <code>Total</code> saat di-download ke <code>.xlsx</code>.</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-indigo btn-sm" onclick="bukaModalBackupRestore('backup')">💾 Backup All Data (.json)</button>
+        <button type="button" class="btn btn-amber btn-sm" onclick="bukaModalBackupRestore('restore')">♻️ Restore Data (.json)</button>
+        <div class="conv-local-badge">
+          🔒 Mode Lokal Saja &bull; Tanpa Simpan Database
+        </div>
+      </div>
+    </div>
+
+    <div class="conv-local-banner">
+      <strong>Mode Konverter Lokal (Client-Side):</strong> Menu ini hanya memproses konversi file untuk di-download sebagai file <code>.xlsx</code> lokal. Data hasil konversi <strong>tidak</strong> disimpan langsung ke database — silakan klik <b>Download Excel (.xlsx)</b> di bawah, lalu upload lewat tombol <em>Import dari Excel</em> di halaman <a href="index.html" style="font-weight:700;color:#1d4ed8;">Kuesioner</a>.
+    </div>
+
+    <!-- Step 1: Upload & Source / Department / Account Target Settings -->
+    <div class="conv-step-grid">
+      <div class="conv-upload-box" id="convDropZone">
+        <input type="file" id="convFileInput" accept=".xlsx,.xlsm,.csv,.tsv,.xls" style="display:none;" onchange="handleConverterFileSelect(this.files && this.files[0])">
+        <div class="conv-upload-icon">📄</div>
+        <div class="conv-upload-title" id="convUploadTitle">Seret &amp; Lepas File Excel / CSV di Sini</div>
+        <div class="conv-upload-sub" id="convUploadSub">Mendukung format <b>.xlsx</b>, <b>.xlsm</b>, <b>.csv</b>, <b>.tsv</b> (atau <b>.xls</b> berbasis HTML/XML table)</div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('convFileInput').click()">📂 Pilih File Excel / CSV</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="loadContohFileDemo()">🧪 Muat Contoh Data Unik</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnConvReset" onclick="resetConverterWorkspace()" style="display:none;">↺ Reset</button>
+        </div>
+        <div id="convFileStatus" class="conv-file-meta"></div>
+      </div>
+
+      <div class="conv-setup-panel">
+        <h3 style="margin:0 0 10px 0;font-size:.96rem;color:var(--primary-dark);">⚙️ Pengaturan Sumber, Departemen &amp; Nama Akun Tujuan</h3>
+        <div class="conv-setup-grid conv-setup-grid-3">
+          <div class="detail-field">
+            <label for="convSheetSelect">1. Pilih Sheet Sumber</label>
+            <select id="convSheetSelect" onchange="onChangeConverterSheet()" disabled>
+              <option value="">-- Belum ada file --</option>
+            </select>
+          </div>
+          <div class="detail-field">
+            <label for="convHeaderRowSelect">2. Baris Header Kolom</label>
+            <select id="convHeaderRowSelect" onchange="onChangeHeaderRow()" disabled>
+              <option value="0">-- Auto Detect --</option>
+            </select>
+          </div>
+          <div class="detail-field">
+            <label for="convTargetDept">3. Pilih Departemen Tujuan</label>
+            <select id="convTargetDept" onchange="onChangeTargetDept()">
+              <option value="">-- Semua Departemen / Umum --</option>
+            </select>
+          </div>
+          <div class="detail-field">
+            <label for="convTargetAkun">4. Pilih Nama Akun Tujuan / Default</label>
+            <select id="convTargetAkun" onchange="onChangeTargetAkun()">
+              <option value="">-- Deteksi Otomatis dari Isi / Kolom Akun --</option>
+            </select>
+          </div>
+          <div class="detail-field">
+            <label for="convAkunAssignMode">5. Skema Penentuan Nama Akun</label>
+            <select id="convAkunAssignMode" onchange="recomputeConvertedRows()">
+              <option value="auto_smart">Otomatis (Master Akun + Deteksi Akun Lain/Baru + History)</option>
+              <option value="preserve_source">Utamakan Nama Akun Asli Sumber (Terima Nama Akun Lain apa adanya)</option>
+              <option value="force_selected">Gunakan Nama Akun Pilihan (#4) untuk Semua Baris</option>
+              <option value="history_first">Utamakan Akun dari History 2027 / Nama Barang</option>
+            </select>
+          </div>
+          <div class="detail-field">
+            <label for="convMatrixMonthMode">6. Pola Kolom Bulan / Matrix</label>
+            <select id="convMatrixMonthMode" onchange="recomputeConvertedRows()">
+              <option value="auto">Auto Deteksi (Baris Tunggal / Matrix 12 Bulan)</option>
+              <option value="normal">Baris Tunggal (Kolom Bulan)</option>
+              <option value="matrix_qty">Matrix Jan–Des (Isi Kolom Bulan = QTY per Bulan)</option>
+              <option value="matrix_amount">Matrix Jan–Des (Isi Kolom Bulan = Nominal Rp)</option>
+            </select>
+          </div>
+        </div>
+        <div id="convRuleHint" class="conv-rule-hint">
+          Memuat master GL, daftar akun departemen, &amp; katalog history...
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 2: Column Mapping Preview + Comprehensive Schemes & Adjustment Options -->
+  <div id="convWorkspace" style="display:none;">
+    <div class="conv-two-col">
+      <!-- Left: Mapping Preview + Source Account Remapper -->
+      <div class="card" style="margin-bottom:0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;color:var(--primary-dark);font-size:1.05rem;">🧭 Preview &amp; Mapping Kolom Sumber &rarr; Kuesioner</h3>
+            <div class="muted" style="font-size:.82rem;">Periksa identifikasi kolom file Anda. Ubah dropdown jika ada kolom yang tertukar atau belum dikenali.</div>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" onclick="autoDetectColumnMapping(true)">✨ Auto-Identifikasi Ulang</button>
+        </div>
+        <div class="modal-table-scroll" style="max-height:380px;">
+          <table class="conv-map-table">
+            <thead>
+              <tr>
+                <th>Kolom Di File Anda</th>
+                <th>Contoh Isi Data</th>
+                <th>Peta ke Kolom Kuesioner</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="convColumnMapBody"></tbody>
+          </table>
+        </div>
+        <div id="convMatrixInfoBox" class="conv-matrix-info" style="display:none;"></div>
+
+        <div class="conv-unmapped-wrap" style="margin-top:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <strong style="font-size:.86rem;color:var(--primary-dark);">🔗 Pemetaan Nama Akun Sumber &rarr; Master Akun Kuesioner</strong>
+            <span id="convUnmappedBadge" class="badge-count-pill">0 akun unik</span>
+          </div>
+          <div id="convUnmappedAccountsBox" class="conv-unmapped-list"></div>
+        </div>
+      </div>
+
+      <!-- Right: Flexible Schemes for Pricing, Qty & Satuan, GL & Output -->
+      <div class="card" style="margin-bottom:0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;color:var(--primary-dark);font-size:1.05rem;">🛠️ Skema Pricing, Qty &amp; Satuan, serta Opsi Penyesuaian</h3>
+            <div class="muted" style="font-size:.81rem;">Atur skema pencarian harga (History 2027 / GL 2026 / Internet), konversi Qty &amp; Satuan, serta aturan GL.</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btnLookupPricesNow" onclick="triggerManualPriceLookup()">🌐 Cari Harga History &amp; Internet</button>
+        </div>
+
+        <!-- Section A: Pricing Scheme -->
+        <div class="conv-scheme-box">
+          <div class="conv-scheme-head">
+            <span>💲 1. Skema Pricing (History Input 2027 &rarr; GL 2026 &rarr; Internet)</span>
+            <span id="convPriceLookupStatus" class="conv-mini-status">Siap</span>
+          </div>
+          <div class="conv-fallback-grid conv-grid-2">
+            <div class="detail-field">
+              <label for="convPriceScheme">Sumber &amp; Prioritas Harga Satuan</label>
+              <select id="convPriceScheme" onchange="onPriceSchemeChange()">
+                <option value="fill_missing">Pertahankan Harga File — Isi yang Kosong (Rp 0) dari History &amp; Internet</option>
+                <option value="prefer_history">Utamakan Harga History 2027/2026 (Timpa File bila ada di History)</option>
+                <option value="force_lookup">Gunakan Harga History &amp; Internet untuk Semua Item</option>
+                <option value="source_only">Hanya Gunakan Harga File Sumber / Hitung dari Total</option>
+              </select>
+            </div>
+            <div class="detail-field">
+              <label for="convHistoryPriceStat">Pilihan Angka Saat Ambil dari History</label>
+              <select id="convHistoryPriceStat" onchange="recomputeConvertedRows()">
+                <option value="latest">Harga Terbaru / Verified Purchasing</option>
+                <option value="median">Harga Nilai Tengah (Median)</option>
+                <option value="avg">Harga Rata-Rata (Average)</option>
+                <option value="max">Harga Tertinggi (Konservatif Budget)</option>
+                <option value="min">Harga Terendah</option>
+              </select>
+            </div>
+            <div class="detail-field">
+              <label for="convPriceMarkupPct">Penyesuaian / Markup Harga (%)</label>
+              <input type="number" id="convPriceMarkupPct" value="0" step="1" min="-90" max="500" onchange="recomputeConvertedRows()" oninput="recomputeConvertedRows()" placeholder="Contoh: 0, 5, 10, -5">
+            </div>
+            <div class="detail-field">
+              <label for="convPriceRounding">Pembulatan Harga Satuan</label>
+              <select id="convPriceRounding" onchange="recomputeConvertedRows()">
+                <option value="none">Tanpa Pembulatan (Angka Persis)</option>
+                <option value="round_100">Bulatkan ke Rp 100 Terdekat</option>
+                <option value="round_1000">Bulatkan ke Rp 1.000 Terdekat</option>
+                <option value="ceil_1000">Bulatkan ke Atas (Ribuan)</option>
+                <option value="round_10000">Bulatkan ke Rp 10.000 Terdekat</option>
+              </select>
+            </div>
+          </div>
+          <label class="conv-opt-item" style="margin-top:8px;">
+            <input type="checkbox" id="convOptUseInternetPrice" checked onchange="onPriceSchemeChange()">
+            <span><strong>Cari di Internet / Referensi Pasar bila item belum ada di History 2027 &amp; GL 2026</strong><small>Otomatis mengisi estimasi harga wajar pasar Indonesia jika barang baru belum pernah diinput sebelumnya.</small></span>
+          </label>
+        </div>
+
+        <!-- Section B: Qty & Satuan Scheme -->
+        <div class="conv-scheme-box" style="margin-top:10px;">
+          <div class="conv-scheme-head">
+            <span>📦 2. Skema Qty, Satuan &amp; Kesesuaian Jumlah (SUM)</span>
+            <span id="convQtySumStatus" class="conv-mini-status">Presisi Aktif</span>
+          </div>
+          <div class="conv-fallback-grid conv-grid-2">
+            <div class="detail-field">
+              <label for="convQtyScheme">Skema Konversi &amp; Penyesuaian Qty</label>
+              <select id="convQtyScheme" onchange="recomputeConvertedRows()">
+                <option value="preserve_sum">Jaga Jumlah SUM(Qty) Sama dengan Sumber (Proporsional / Sesuai Bulan)</option>
+                <option value="derive_from_total">Hitung Qty = Total Sumber &divide; Harga Satuan (Sesuaikan terhadap Harga)</option>
+                <option value="divide_12_if_recurring">Jika Bulan = setiap_bulan, Bagi Qty Tahunan dengan 12</option>
+                <option value="raw_keep">Ambil Angka Mentah Kolom Qty Apa Adanya</option>
+              </select>
+            </div>
+            <div class="detail-field">
+              <label for="convQtyFormatMode">Format Pemisah Angka Qty</label>
+              <select id="convQtyFormatMode" onchange="recomputeConvertedRows()">
+                <option value="auto">Auto Deteksi + Pisahkan Teks Satuan (mis. "10 Pcs" &rarr; 10 &amp; PCS)</option>
+                <option value="id">Format Indonesia (1.000 = Seribu, 1,5 = Desimal)</option>
+                <option value="en">Format Internasional (1,000 = Seribu, 1.5 = Desimal)</option>
+              </select>
+            </div>
+            <div class="detail-field">
+              <label for="convQtyRounding">Pembulatan Angka Qty</label>
+              <select id="convQtyRounding" onchange="recomputeConvertedRows()">
+                <option value="keep_dec">Pertahankan Desimal Presisi (Maks 2 Desimal bila Pecahan)</option>
+                <option value="round_match_sum">Bulatkan ke Bilangan Bulat &amp; Seimbangkan SUM(Qty)</option>
+                <option value="ceil_int">Bulatkan ke Atas (Minimal 1)</option>
+              </select>
+            </div>
+            <div class="detail-field">
+              <label for="convSatuanScheme">Skema Deteksi &amp; Standarisasi Satuan</label>
+              <select id="convSatuanScheme" onchange="recomputeConvertedRows()">
+                <option value="auto_smart">Otomatis (Kolom Satuan + Sel Qty + History 2027 + Teks Barang)</option>
+                <option value="prefer_history">Utamakan Satuan Standar dari History 2027 / Katalog</option>
+                <option value="column_only">Hanya dari Kolom Satuan + Fallback Default</option>
+                <option value="force_default">Gunakan Satuan Default Pilihan di Sebelah untuk Semua Baris</option>
+              </select>
+            </div>
+            <div class="detail-field">
+              <label for="convDefaultSatuan">Pilihan Satuan Standar / Default</label>
+              <select id="convDefaultSatuan" onchange="recomputeConvertedRows()">
+                <option value="PCS">PCS</option>
+                <option value="UNIT" selected>UNIT</option>
+                <option value="BOX">BOX</option>
+                <option value="PACK">PACK</option>
+                <option value="PAKET">PAKET</option>
+                <option value="SET">SET</option>
+                <option value="RIM">RIM</option>
+                <option value="DUS">DUS</option>
+                <option value="ROLL">ROLL</option>
+                <option value="BOTOL">BOTOL</option>
+                <option value="KALENG">KALENG</option>
+                <option value="GALON">GALON</option>
+                <option value="TABUNG">TABUNG</option>
+                <option value="PAIL">PAIL</option>
+                <option value="DRUM">DRUM</option>
+                <option value="JERIGEN">JERIGEN</option>
+                <option value="LITER">LITER</option>
+                <option value="KG">KG</option>
+                <option value="GRAM">GRAM</option>
+                <option value="TON">TON</option>
+                <option value="METER">METER</option>
+                <option value="M2">M2</option>
+                <option value="M3">M3</option>
+                <option value="BATANG">BATANG</option>
+                <option value="LEMBAR">LEMBAR</option>
+                <option value="PASANG">PASANG</option>
+                <option value="BULAN">BULAN</option>
+                <option value="TAHUN">TAHUN</option>
+                <option value="HARI">HARI</option>
+                <option value="JAM">JAM</option>
+                <option value="ORANG">ORANG</option>
+                <option value="TITIK">TITIK</option>
+                <option value="LS">LS</option>
+                <option value="LOT">LOT</option>
+                <option value="TRIP">TRIP</option>
+                <option value="RIT">RIT</option>
+                <option value="KALI">KALI</option>
+              </select>
+            </div>
+            <div class="detail-field">
+              <label for="convOptDefaultBulan">Fallback Bulan (Jika Kosong)</label>
+              <select id="convOptDefaultBulan" onchange="recomputeConvertedRows()">
+                <option value="jan">Jan (1 Bulan — Jaga SUM(Qty) &amp; Total 1x)</option>
+                <option value="setiap_bulan">Setiap Bulan (Rutin 12 Bulan)</option>
+                <option value="feb">Feb (Februari)</option>
+                <option value="mar">Mar (Maret)</option>
+                <option value="apr">Apr (April)</option>
+                <option value="mei">Mei</option>
+                <option value="jun">Jun (Juni)</option>
+                <option value="jul">Jul (Juli)</option>
+                <option value="ags">Ags (Agustus)</option>
+                <option value="sep">Sep (September)</option>
+                <option value="okt">Okt (Oktober)</option>
+                <option value="nov">Nov (November)</option>
+                <option value="des">Des (Desember)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section C: GL, Vendor & Export Rules -->
+        <div class="conv-options-list" style="margin-top:10px;">
+          <label class="conv-opt-item">
+            <input type="checkbox" id="convOptAcceptNewAkun" checked onchange="recomputeConvertedRows()">
+            <span><strong>Deteksi &amp; Terima Nama Akun Baru / Lain dari File Sumber</strong><small>Tidak terpaku pada daftar akun yang ada — akun baru tetap lolos konversi dan otomatis masuk ke database saat di-import di Kuesioner.</small></span>
+          </label>
+          <label class="conv-opt-item">
+            <input type="checkbox" id="convOptFillGl" checked onchange="recomputeConvertedRows()">
+            <span><strong>Lengkapi No. Akun &amp; Tipe Akun dari Master GL</strong><small>Otomatis mengisi kode COA GL serta aturan Departemen (SERVICE/PRODUKSI &rarr; Biaya Peralatan Kerja = HPP; Dept lain = Beban).</small></span>
+          </label>
+          <label class="conv-opt-item">
+            <input type="checkbox" id="convOptOverrideGl" checked onchange="recomputeConvertedRows()">
+            <span><strong>Timpa No. Akun / Tipe Akun sumber jika berbeda dari Master GL</strong><small>Pastikan mengikuti Master GL terbaru (hapus centang bila ingin mempertahankan kode GL asli file).</small></span>
+          </label>
+          <label class="conv-opt-item">
+            <input type="checkbox" id="convOptFollowSourceDept" checked onchange="recomputeConvertedRows()">
+            <span><strong>Ikuti kolom Departemen sumber per baris (bila ada)</strong><small>Menyesuaikan Tipe Akun per baris jika file memuat beberapa departemen sekaligus.</small></span>
+          </label>
+          <label class="conv-opt-item">
+            <input type="checkbox" id="convOptDetectVendor" checked onchange="recomputeConvertedRows()">
+            <span><strong>Auto-deteksi Pemasok / Vendor dari History &amp; Master GL</strong><small>Mengisi Nama Pelanggan/Pemasok dari riwayat item yang sama atau kecocokan nama vendor.</small></span>
+          </label>
+          <label class="conv-opt-item">
+            <input type="checkbox" id="convOptTotalToHarga" checked onchange="recomputeConvertedRows()">
+            <span><strong>Hitung Harga Satuan = Total &divide; Qty bila kolom Harga kosong</strong><small>Menjaga nilai Estimasi Total/Tahun sama persis dengan kolom Total di file sumber.</small></span>
+          </label>
+          <label class="conv-opt-item">
+            <input type="checkbox" id="convOptAutoQty1" checked onchange="recomputeConvertedRows()">
+            <span><strong>Set Qty = 1 otomatis jika Qty kosong namun memiliki Harga &gt; 0</strong><small>Mencegah nilai Total menjadi 0 apabila file sumber tidak mencantumkan angka Qty.</small></span>
+          </label>
+          <label class="conv-opt-item">
+            <input type="checkbox" id="convOptCombine12Months" onchange="recomputeConvertedRows()">
+            <span><strong>Gabungkan 12 bulan identik menjadi <code>setiap_bulan</code> pada Mode Matrix</strong><small>Biarkan tidak dicentang jika ingin 12 bulan tetap terpisah agar <code>SUM(Qty)</code> di Excel sama persis dengan jumlah 12 bulan.</small></span>
+          </label>
+          <label class="conv-opt-item">
+            <input type="checkbox" id="convOptIncludeSumRow" checked onchange="recomputeConvertedRows()">
+            <span><strong>Sertakan baris <code>TOTAL</code> (Rumus SUM Qty &amp; Total Rp) di bagian bawah Excel download</strong><small>Memudahkan verifikasi jumlah Qty &amp; Total di Excel (baris TOTAL ini otomatis diabaikan saat Import ke Kuesioner).</small></span>
+          </label>
+        </div>
+
+        <div class="conv-fallback-grid conv-grid-2" style="margin-top:8px;">
+          <div class="detail-field">
+            <label for="convOptSkipSummary">Penanganan Baris Ringkasan Sumber (Total / Subtotal / Kosong)</label>
+            <select id="convOptSkipSummary" onchange="recomputeConvertedRows()">
+              <option value="exclude">Kecualikan baris Total/Subtotal &amp; item kosong</option>
+              <option value="mark_ya">Sertakan dengan Skip = YA</option>
+              <option value="keep">Biarkan apa adanya</option>
+            </select>
+          </div>
+          <div class="detail-field">
+            <label for="convOptDefaultAkun">Fallback Akun Tambahan (Sinkron dengan Pilihan #4)</label>
+            <select id="convOptDefaultAkun" onchange="onChangeFallbackAkun()">
+              <option value="">-- Biarkan Kosong / Tandai Perlu Cek --</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3: Output 13-Column Preview & Download Bar -->
+    <div class="card" style="margin-top:18px;">
+      <div class="kpi" id="convKpiGrid"></div>
+
+      <div class="table-toolbar" style="margin-top:12px;">
+        <div class="search-box">
+          <input type="text" id="convPreviewSearch" placeholder="🔍 Cari nama item, akun, satuan, sumber harga, atau vendor..." oninput="renderPreviewTable()">
+        </div>
+        <div class="chip-group">
+          <button type="button" class="chip-filter active" data-convfilter="all" onclick="setConvPreviewFilter('all')">Semua</button>
+          <button type="button" class="chip-filter" data-convfilter="ready" onclick="setConvPreviewFilter('ready')">Siap Import</button>
+          <button type="button" class="chip-filter" data-convfilter="new_akun" onclick="setConvPreviewFilter('new_akun')">✨ Akun Baru</button>
+          <button type="button" class="chip-filter" data-convfilter="warn" onclick="setConvPreviewFilter('warn')">Perlu Cek Akun</button>
+          <button type="button" class="chip-filter" data-convfilter="priced_auto" onclick="setConvPreviewFilter('priced_auto')">Harga History/Internet</button>
+          <button type="button" class="chip-filter" data-convfilter="asset" onclick="setConvPreviewFilter('asset')">Asset (&ge; Threshold)</button>
+          <button type="button" class="chip-filter" data-convfilter="skip" onclick="setConvPreviewFilter('skip')">Skip = YA</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="btn btn-success" id="btnDownloadConverted" onclick="downloadConvertedExcel()">⬇️ Download Excel Siap Import Kuesioner (.xlsx)</button>
+        </div>
+      </div>
+
+      <div class="muted" id="convPreviewSubtitle" style="margin-bottom:8px;">Anda juga dapat mengedit langsung <b>Nama Akun</b>, <b>Bulan</b>, <b>Qty</b>, <b>Satuan</b>, dan <b>Harga Satuan</b> pada tabel preview di bawah sebelum mengunduh file <code>.xlsx</code>.</div>
+
+      <div class="modal-table-scroll" style="max-height:560px;">
+        <table id="tabelConverterPreview" class="conv-preview-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>0. ID Budget</th>
+              <th>Status</th>
+              <th>Nomor Sumber</th>
+              <th>1. Nama Akun</th>
+              <th>2. No. Akun</th>
+              <th>3. Tipe Akun</th>
+              <th>4. Pelanggan/Pemasok</th>
+              <th>5. Identitas Asset</th>
+              <th>6. Skip</th>
+              <th>7. Nama Item</th>
+              <th>8. Keterangan</th>
+              <th>9. Bulan</th>
+              <th>10. Qty</th>
+              <th>11. Satuan</th>
+              <th>12. Harga Satuan (Rp) &amp; Sumber</th>
+              <th>13. Estimasi Total/Tahun (Rp)</th>
+            </tr>
+          </thead>
+          <tbody id="convPreviewBody"></tbody>
+          <tfoot id="convPreviewFoot"></tfoot>
+        </table>
+      </div>
+      <div id="convPreviewPager" class="conv-pager"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal Backup All Data (.json) & Restore Data (.json) (Admin Role) -->
+<div id="modalBackupRestore" class="modal" aria-hidden="true" style="z-index:1250;">
+  <div class="modal-content" style="max-width:560px;width:95vw;height:auto;margin:8vh auto;" role="dialog" aria-modal="true" aria-labelledby="judulBackupRestore">
+    <div class="modal-header">
+      <h3 id="judulBackupRestore">💾 Backup &amp; Restore All Data (.json)</h3>
+      <button class="close" type="button" aria-label="Tutup" onclick="tutupModalBackupRestore()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:18px 20px;">
+      <div class="gl-tabs" style="margin-bottom:14px;">
+        <button type="button" class="gl-tab-btn active" id="tabBtnBackupMode" onclick="switchBackupRestoreTab('backup')">💾 Download Backup (.json)</button>
+        <button type="button" class="gl-tab-btn" id="tabBtnRestoreMode" onclick="switchBackupRestoreTab('restore')">♻️ Restore Data (.json)</button>
+      </div>
+
+      <div id="panelBackupInfo">
+        <div class="keterangan" style="margin-bottom:12px;">
+          <strong>Backup All Data (.json):</strong><br>
+          Mengunduh seluruh data sistem secara utuh dalam format <code>.json</code> (seluruh pengisian Kuesioner 2027 semua Departemen &amp; Proyek, Pengaturan Departemen/Proyek/Akun, Aturan Asset &amp; Depresiasi, Master GL kustom, serta Riwayat Audit).
+        </div>
+      </div>
+
+      <div id="panelRestoreInfo" style="display:none;">
+        <div class="keterangan" style="margin-bottom:12px;border-left-color:#d97706;background:#fffbeb;">
+          <strong>Restore Data dari File (.json):</strong><br>
+          Pilih file <code>.json</code> hasil backup untuk memulihkan data kuesioner, pengaturan departemen/proyek, dan histori sistem.
+        </div>
+        <div class="detail-field" style="margin-bottom:10px;">
+          <label for="inputRestoreJsonFile">1. Pilih File Backup (.json)</label>
+          <input type="file" id="inputRestoreJsonFile" accept=".json,application/json" onchange="handleRestoreFilePreview(this)">
+        </div>
+        <div id="restoreFileSummaryBox" class="price-global-match" style="display:none;margin-bottom:10px;font-size:.82rem;"></div>
+        <div class="detail-field" style="margin-bottom:12px;">
+          <label for="selectRestoreDataMode">2. Mode Pemulihan (Restore)</label>
+          <select id="selectRestoreDataMode">
+            <option value="replace">Pulihkan Penuh / Timpa Semua Data Saat Ini (Default)</option>
+            <option value="merge">Gabungkan (Merge) dengan Data yang Sudah Ada</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="detail-field">
+        <label for="inputBackupRestorePassword">🔐 Password Otorisasi (Wajib untuk Download Backup &amp; Restore):</label>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input type="password" id="inputBackupRestorePassword" placeholder="Masukkan password otorisasi..." autocomplete="off" onkeydown="if(event.key==='Enter'){ event.preventDefault(); eksekusiBackupRestore(); }">
+          <button class="btn btn-outline btn-sm" type="button" onclick="toggleBackupRestorePasswordVisibility()" title="Tampilkan/Sembunyikan password">👁️</button>
+        </div>
+      </div>
+      <div id="errBackupRestore" class="err-msg" style="margin-top:8px;font-size:.84rem;min-height:18px;"></div>
+    </div>
+    <div class="modal-footer price-global-actions">
+      <button class="btn btn-outline" type="button" onclick="tutupModalBackupRestore()">Batal</button>
+      <button class="btn btn-primary" type="button" id="btnSubmitBackupRestore" onclick="eksekusiBackupRestore()">💾 Download Backup (.json)</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+<script src="vendor/exceljs.min.js"></script>
+<script src="auth.js"></script>
+<script src="converter.js"></script>
+</body>
+</html>

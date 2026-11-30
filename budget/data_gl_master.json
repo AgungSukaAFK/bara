@@ -1,0 +1,1041 @@
+{
+  "source": "bara gl.xlsx",
+  "fallback_source": "GMI_FORM BARA_GA SEP2026.xlsx",
+  "total_gl_accounts": 90,
+  "mapped_questionnaire_accounts": 45,
+  "total_questionnaire_accounts": 49,
+  "tipe_akun_list": [
+    "Harga Pokok Penjualan",
+    "Beban",
+    "Beban lain-lain",
+    "Pendapatan lain"
+  ],
+  "tipe_pihak_list": [
+    "Pemasok",
+    "Pelanggan",
+    "Internal / Karyawan",
+    "Lainnya"
+  ],
+  "accounts": [
+    {
+      "nama": "Bi. Ekspedisi Domestic",
+      "no_akun": "5000,01,05",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 17
+    },
+    {
+      "nama": "Biaya Depresiasi LV",
+      "no_akun": "5000,01,08",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 41
+    },
+    {
+      "nama": "Depresiasi Kendaraan",
+      "no_akun": "5000,01,08",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 41
+    },
+    {
+      "nama": "Biaya Peralatan Kerja",
+      "no_akun": "5001,04",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 382
+    },
+    {
+      "nama": "Biaya Gaji Direct",
+      "no_akun": "5002,01",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 60
+    },
+    {
+      "nama": "Presensi direct",
+      "no_akun": "5002,02",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "BPJSKES 4% (Direct)",
+      "no_akun": "5002,03",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "BPSJTK JKK 0,24% (Direct)",
+      "no_akun": "5002,04",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "BPJSTK JKM 0,30% (Direct)",
+      "no_akun": "5002,05",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "Tunjangan PPh 21 (Direct)",
+      "no_akun": "5002,06",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 3
+    },
+    {
+      "nama": "Overtime (Direct)",
+      "no_akun": "5002,09",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "Biaya Uang makan dan Site Allowance Perdin (Direct)",
+      "no_akun": "5002,10",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 16
+    },
+    {
+      "nama": "BPJSTK JP 2% (Direct)",
+      "no_akun": "5002,11",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "BPJSTK JHT 3,70% (Direct)",
+      "no_akun": "5002,12",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "Biaya Penyusutan Peralatan Kerja (Direct)",
+      "no_akun": "5003,02",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "Depresiasi Peralatan Kerja",
+      "no_akun": "5003,02",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "Biaya Kantor (Direct)",
+      "no_akun": "5003,03",
+      "tipe_akun": "Harga Pokok Penjualan",
+      "kategori": "Harga Pokok Penjualan",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 3
+    },
+    {
+      "nama": "Biaya Entertainment (Umum)",
+      "no_akun": "6000,01,01",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 22
+    },
+    {
+      "nama": "BPJSKES PH4% (Indirect)",
+      "no_akun": "6000,03,01",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "BPJSTK JKK0,24% (Indirect)",
+      "no_akun": "6000,03,02",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "BPJSTK JKM 0,30% (Indirect)",
+      "no_akun": "6000,03,03",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "BPJSTK JHT3,70% (Indirect)",
+      "no_akun": "6000,03,04",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "BPJSTK JP 2% (Indirect)",
+      "no_akun": "6000,03,05",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "Tunjangan PPh 21 (Indirect)",
+      "no_akun": "6000,03,07",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "Overtime (Indirect)",
+      "no_akun": "6000,03,08",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "Biaya Gaji (Indirect)",
+      "no_akun": "6000,03,11",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 69
+    },
+    {
+      "nama": "Biaya Uang Makan dan Site Allowance Perdin (Indirect)",
+      "no_akun": "6000,03,13",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 16
+    },
+    {
+      "nama": "Biaya Bonus & Kompensasi",
+      "no_akun": "6000,03,15",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 21
+    },
+    {
+      "nama": "Biaya Commision Fee",
+      "no_akun": "6000,04,15",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 1
+    },
+    {
+      "nama": "Biaya THR",
+      "no_akun": "6000,05,01",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "Biaya Air",
+      "no_akun": "6000,06,10,01",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 25
+    },
+    {
+      "nama": "Biaya Listrik",
+      "no_akun": "6000,06,10,03",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 172
+    },
+    {
+      "nama": "Biaya Iuran Lingkungan",
+      "no_akun": "6000,06,10,05",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 103
+    },
+    {
+      "nama": "Biaya Internet",
+      "no_akun": "6000,06,10,06",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 77
+    },
+    {
+      "nama": "Biaya Asuransi Kendaraan",
+      "no_akun": "6000,06,11,03",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 32
+    },
+    {
+      "nama": "Biaya Asuransi Kebakaran",
+      "no_akun": "6000,06,11,04",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 7
+    },
+    {
+      "nama": "Biaya Sewa Gedung",
+      "no_akun": "6000,06,12,01",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 100
+    },
+    {
+      "nama": "Biaya Sewa Kendaraan",
+      "no_akun": "6000,06,12,03",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 32
+    },
+    {
+      "nama": "Biaya Percetakan",
+      "no_akun": "6000,06,14,01",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 31
+    },
+    {
+      "nama": "Biaya Kantor HO",
+      "no_akun": "6000,06,14,02",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 325
+    },
+    {
+      "nama": "Biaya Kantor Site",
+      "no_akun": "6000,06,14,03",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 773
+    },
+    {
+      "nama": "Biaya Perlengkapan Kantor",
+      "no_akun": "6000,06,14,05",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 529
+    },
+    {
+      "nama": "Biaya Sumbangan",
+      "no_akun": "6000,06,14,06",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 2
+    },
+    {
+      "nama": "Biaya Transportasi",
+      "no_akun": "6000,06,14,07",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 1561
+    },
+    {
+      "nama": "Biaya Umum",
+      "no_akun": "6000,06,14,08",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 53
+    },
+    {
+      "nama": "Biaya ATK",
+      "no_akun": "6000,06,14,09",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 168
+    },
+    {
+      "nama": "Biaya Kebutuhan Dapur",
+      "no_akun": "6000,06,14,10",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 1677
+    },
+    {
+      "nama": "Biaya Materai",
+      "no_akun": "6000,06,14,11",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 68
+    },
+    {
+      "nama": "Biaya Laboratorium, Medical Check Up",
+      "no_akun": "6000,06,14,15",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 21
+    },
+    {
+      "nama": "Biaya Jasa Outsouce",
+      "no_akun": "6000,06,15,01",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 35
+    },
+    {
+      "nama": "Biaya Profesional",
+      "no_akun": "6000,06,15,03",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 3
+    },
+    {
+      "nama": "Biaya Pendidikan & Pelatihan",
+      "no_akun": "6000,06,15,05",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 8
+    },
+    {
+      "nama": "Biaya Gaji Security Outsourching",
+      "no_akun": "6000,06,15,08",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 53
+    },
+    {
+      "nama": "Biaya E-Toll card",
+      "no_akun": "6000,06,16,01",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 281
+    },
+    {
+      "nama": "Biaya Parkir",
+      "no_akun": "6000,06,16,02",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 1
+    },
+    {
+      "nama": "Biaya BBM",
+      "no_akun": "6000,06,16,03",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 2
+    },
+    {
+      "nama": "BIaya STNK, KIR & Pajak Kendaraan",
+      "no_akun": "6000,06,17,01",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 27
+    },
+    {
+      "nama": "Biaya Legal",
+      "no_akun": "6000,06,17,03",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 3
+    },
+    {
+      "nama": "Biaya Lisensi",
+      "no_akun": "6000,06,17,04",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 7
+    },
+    {
+      "nama": "Biaya Pajak (PBB)",
+      "no_akun": "6000,07,02",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 13
+    },
+    {
+      "nama": "Biaya Pajak",
+      "no_akun": "6000,07,09",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 7
+    },
+    {
+      "nama": "Biaya Pemeliharaan Gedung (Umum)",
+      "no_akun": "6000,08,01",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 2
+    },
+    {
+      "nama": "Biaya Pemeliharaan Gedung",
+      "no_akun": "6000,08,02",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 7
+    },
+    {
+      "nama": "Biaya Material Renovasi Gedung",
+      "no_akun": "6000,08,03",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 78
+    },
+    {
+      "nama": "Biaya Pemeliharaan Peralatan Kantor",
+      "no_akun": "6000,11,01",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 4
+    },
+    {
+      "nama": "Biaya Pemeliharaan Kendaraan",
+      "no_akun": "6000,12,01",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 24
+    },
+    {
+      "nama": "Biaya Sparepart Kendaraan",
+      "no_akun": "6000,12,03",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 136
+    },
+    {
+      "nama": "Biaya Transportasi Direksi",
+      "no_akun": "6000,13,03",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 110
+    },
+    {
+      "nama": "Biaya Perdin BOD - Transportasi BOD",
+      "no_akun": "6000,14,10,02",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 2
+    },
+    {
+      "nama": "Biaya Perdin BOD - Penginapan BOD",
+      "no_akun": "6000,14,10,03",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 1
+    },
+    {
+      "nama": "Biaya Perdin Staff - Penginapan",
+      "no_akun": "6000,14,14,01",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 221
+    },
+    {
+      "nama": "Biaya Transportasi Karyawan (Cuti)",
+      "no_akun": "6000,14,14,02",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 720
+    },
+    {
+      "nama": "Biaya Perdin Staff - Transportasi",
+      "no_akun": "6000,14,14,03",
+      "tipe_akun": "Beban",
+      "kategori": "Beban",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 275
+    },
+    {
+      "nama": "Biaya Ongkos Kirim",
+      "no_akun": "6000,15,03",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 144
+    },
+    {
+      "nama": "Biaya Telekomunikasi Office",
+      "no_akun": "6000,16,01",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 170
+    },
+    {
+      "nama": "Biaya Telekomunikasi Staff",
+      "no_akun": "6000,16,02",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 143
+    },
+    {
+      "nama": "Biaya Penyusutan Gedung",
+      "no_akun": "6000,18,01",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 56
+    },
+    {
+      "nama": "Biaya Penyusutan Kendaraan",
+      "no_akun": "6000,18,02",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 178
+    },
+    {
+      "nama": "Biaya Penyusutan Peralatan Kerja",
+      "no_akun": "6000,18,03",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 1217
+    },
+    {
+      "nama": "Biaya Penyusutan Peralatan kantor",
+      "no_akun": "6000,18,04",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 2077
+    },
+    {
+      "nama": "Biaya Adm Bank & Buku Cek/Giro",
+      "no_akun": "7001,01",
+      "tipe_akun": "Beban lain-lain",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 2692
+    },
+    {
+      "nama": "Beban Lain",
+      "no_akun": "7002,03",
+      "tipe_akun": "Beban lain-lain",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 118
+    },
+    {
+      "nama": "Beban lain-lain",
+      "no_akun": "7002,03",
+      "tipe_akun": "Beban lain-lain",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 118
+    },
+    {
+      "nama": "Pendapatan lain",
+      "no_akun": "8000,07",
+      "tipe_akun": "Pendapatan lain",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 78
+    },
+    {
+      "nama": "Pendapatan Lain-Lain",
+      "no_akun": "8000,07",
+      "tipe_akun": "Pendapatan lain",
+      "kategori": "Pendapatan lain",
+      "in_questionnaire": false,
+      "has_gl_binding": true,
+      "ref_count": 78
+    },
+    {
+      "nama": "Gain/Loss Dispossal F.A",
+      "no_akun": "8000,09",
+      "tipe_akun": "Pendapatan lain",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": true,
+      "ref_count": 2
+    },
+    {
+      "nama": "Biaya Admin Pinjaman Bank",
+      "no_akun": "",
+      "tipe_akun": "Beban lain-lain",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": false,
+      "ref_count": 0
+    },
+    {
+      "nama": "Biaya Asuransi Jiwa",
+      "no_akun": "",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": false,
+      "ref_count": 0
+    },
+    {
+      "nama": "Biaya PPh 23",
+      "no_akun": "",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": false,
+      "ref_count": 0
+    },
+    {
+      "nama": "Biaya Sewa Peralatan",
+      "no_akun": "",
+      "tipe_akun": "Beban",
+      "kategori": "Beban Operasional",
+      "in_questionnaire": true,
+      "has_gl_binding": false,
+      "ref_count": 0
+    }
+  ],
+  "pihak_list": [
+    {
+      "nama": "Wahana Safety Indonesia, PT",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Peralatan Kerja"
+      ],
+      "ref_count": 192
+    },
+    {
+      "nama": "Sinar Anugerah Terang Abadi",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Peralatan Kerja"
+      ],
+      "ref_count": 23
+    },
+    {
+      "nama": "PT BARITO BERLIAN MOTOR",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Sparepart Kendaraan",
+        "Biaya Pemeliharaan Kendaraan",
+        "Biaya Materai"
+      ],
+      "ref_count": 19
+    },
+    {
+      "nama": "PT Global Jet Express",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Bi. Ekspedisi Domestic"
+      ],
+      "ref_count": 16
+    },
+    {
+      "nama": "PT. TIOMORA INDO TEKNIK",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Peralatan Kerja"
+      ],
+      "ref_count": 16
+    },
+    {
+      "nama": "PT WARGI SANTOSA",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Sewa Kendaraan",
+        "Biaya Pemeliharaan Kendaraan",
+        "Biaya Sparepart Kendaraan"
+      ],
+      "ref_count": 15
+    },
+    {
+      "nama": "Rizki Abadi Teknik, CV",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Peralatan Kerja"
+      ],
+      "ref_count": 14
+    },
+    {
+      "nama": "PT. Icon Technology",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Perlengkapan Kantor"
+      ],
+      "ref_count": 12
+    },
+    {
+      "nama": "Global Inti Sejati, PT",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Sewa Kendaraan",
+        "Biaya Perlengkapan Kantor"
+      ],
+      "ref_count": 8
+    },
+    {
+      "nama": "PT Lion Express",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Materai"
+      ],
+      "ref_count": 8
+    },
+    {
+      "nama": "Global Yimi Cargo",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Materai"
+      ],
+      "ref_count": 7
+    },
+    {
+      "nama": "Indotool Sukses Makmur, PT",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Peralatan Kerja",
+        "Biaya Perlengkapan Kantor"
+      ],
+      "ref_count": 7
+    },
+    {
+      "nama": "PT. Yapindo Transportama",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Materai"
+      ],
+      "ref_count": 6
+    },
+    {
+      "nama": "PT. ARMADA AUTO TARA",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Pemeliharaan Kendaraan",
+        "Biaya Sparepart Kendaraan",
+        "Biaya Materai"
+      ],
+      "ref_count": 5
+    },
+    {
+      "nama": "CPM AC Mobil",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Peralatan Kerja"
+      ],
+      "ref_count": 3
+    },
+    {
+      "nama": "Grafindo Sukses Makmur, PT",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Percetakan"
+      ],
+      "ref_count": 3
+    },
+    {
+      "nama": "Monotaro.ID",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Perlengkapan Kantor"
+      ],
+      "ref_count": 3
+    },
+    {
+      "nama": "PT. SATRIA ANTARAN PRIMA",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Materai"
+      ],
+      "ref_count": 3
+    },
+    {
+      "nama": "KAI Elektronik, CV",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Peralatan Kerja"
+      ],
+      "ref_count": 2
+    },
+    {
+      "nama": "Exactacal Technology Solution PT",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Pemeliharaan Peralatan Kantor"
+      ],
+      "ref_count": 1
+    },
+    {
+      "nama": "Kuat Giat Ninigi, CV",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Peralatan Kerja"
+      ],
+      "ref_count": 1
+    },
+    {
+      "nama": "PT BORNEO MEGA POWERINDO",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Perlengkapan Kantor"
+      ],
+      "ref_count": 1
+    },
+    {
+      "nama": "PT Sinergi Satu Solusi",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Profesional"
+      ],
+      "ref_count": 1
+    },
+    {
+      "nama": "PT. JALUR NUGRAHA EKA LOGISTIK (JNE)",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Bi. Ekspedisi Domestic"
+      ],
+      "ref_count": 1
+    },
+    {
+      "nama": "PT. SONICK PEMADAM API",
+      "tipe": "Pemasok",
+      "akun_terkait": [
+        "Biaya Peralatan Kerja"
+      ],
+      "ref_count": 1
+    }
+  ]
+}

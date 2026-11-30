@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Generate PowerPoint - Budget 2027</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .ppt-grid { display:grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap:20px; align-items:start; }
+  @media (max-width: 1080px) { .ppt-grid { grid-template-columns: 1fr; } }
+  .ppt-section-title { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 10px; }
+  .ppt-section-title h3 { margin:0; font-size:1rem; }
+  .ppt-tools { display:flex; gap:6px; flex-wrap:wrap; }
+  .ppt-checklist { border:1px solid var(--border); border-radius:12px; max-height:360px; overflow:auto; background:#fff; }
+  .ppt-checklist table { width:100%; border-collapse:collapse; font-size:.84rem; }
+  .ppt-checklist th { position:sticky; top:0; background:#f8fafc; text-align:left; padding:8px 10px; font-size:.74rem; text-transform:uppercase; letter-spacing:.3px; color:var(--muted); border-bottom:1px solid var(--border); z-index:1; }
+  .ppt-checklist td { padding:7px 10px; border-bottom:1px solid #f1f5f9; vertical-align:middle; }
+  .ppt-checklist td.num, .ppt-checklist th.num { text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
+  .ppt-checklist tr.is-empty td { color:#94a3b8; }
+  .ppt-checklist tr.group td { background:#f1f5f9; font-weight:700; font-size:.76rem; color:#334155; text-transform:uppercase; letter-spacing:.3px; }
+  .ppt-checklist input[type=checkbox] { width:auto; margin:0; }
+  .ppt-slide-list { display:grid; gap:6px; }
+  .ppt-slide-opt { display:flex; gap:10px; align-items:flex-start; padding:9px 12px; border:1px solid var(--border); border-radius:10px; background:#fff; cursor:pointer; text-transform:none; letter-spacing:0; font-weight:500; margin:0; color:var(--text); }
+  .ppt-slide-opt:hover { border-color: var(--accent); }
+  .ppt-slide-opt input { width:auto; margin:3px 0 0; }
+  .ppt-slide-opt b { display:block; font-size:.88rem; }
+  .ppt-slide-opt span { display:block; font-size:.78rem; color:var(--muted); margin-top:1px; }
+  .ppt-opts { display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:12px; }
+  .ppt-opts label { display:block; font-size:.78rem; font-weight:700; margin-bottom:4px; }
+  .ppt-summary { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin:14px 0 4px; }
+  .ppt-stat { border:1px solid var(--border); border-radius:12px; padding:10px 12px; background:#fff; }
+  .ppt-stat small { display:block; color:var(--muted); font-size:.74rem; font-weight:600; }
+  .ppt-stat strong { display:block; font-size:1.05rem; margin-top:2px; font-variant-numeric: tabular-nums; }
+  .ppt-brand { display:flex; align-items:center; gap:14px; padding:12px 16px; border-radius:12px; border:1px solid var(--border); background:#fff; }
+  .ppt-brand img { height:38px; width:auto; }
+  .ppt-brand .swatch { width:18px; height:18px; border-radius:5px; display:inline-block; vertical-align:middle; margin-right:4px; }
+  .ppt-generate-bar { position:sticky; bottom:0; background:rgba(255,255,255,.96); backdrop-filter: blur(6px); border-top:1px solid var(--border); padding:12px 16px; margin:16px -24px -24px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; border-radius:0 0 16px 16px; }
+  .ppt-generate-bar .muted { font-size:.84rem; }
+  .ppt-empty { padding:18px; text-align:center; color:var(--muted); font-size:.88rem; }
+  .ppt-status { font-size:.86rem; min-height:20px; }
+  .ppt-status.err { color: var(--danger); font-weight:600; }
+  .ppt-status.ok { color: var(--success); font-weight:600; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-brand">
+    <h1>📽️ Generate PowerPoint</h1>
+    <div class="chip"><span data-company-name></span> &nbsp;|&nbsp; Presentasi Budget 2027 per Departemen</div>
+  </div>
+  <nav class="top-nav" aria-label="Navigasi utama">
+    <a class="nav-pill" href="index.html">📝 Kuesioner</a>
+    <a class="nav-pill" href="converter.html">🔄 Converter</a>
+    <a class="nav-pill" href="admin.html">📊 Admin</a>
+    <a class="nav-pill" href="compare.html">⚖️ Compare Profit</a>
+    <a class="nav-pill" href="purchasing.html">🛒 Purchasing</a>
+    <a class="nav-pill" href="prices.html">💲 Harga Global</a>
+    <a class="nav-pill active" href="ppt.html">📽️ PowerPoint</a>
+    <a class="nav-pill" href="settings.html">⚙️ Setting</a>
+  </nav>
+</div>
+
+<div class="container">
+  <div class="card">
+    <h2>📽️ Generate PowerPoint Budget 2027 per Departemen</h2>
+    <p class="muted">Pilih departemen. Daftar akun, proyek, dan seluruh angka otomatis mengikuti departemen tersebut (akun dari mapping akun departemen, nilai 2027 dari pengisian kuesioner, referensi 2026 dari data akun). Atur data dan slide yang ingin dibuat, lalu klik <b>Generate</b>.</p>
+
+    <div class="filter-bar" style="margin-bottom:14px;">
+      <label for="selDept">Departemen</label>
+      <select id="selDept"><option value="">— Pilih departemen —</option></select>
+      <button class="btn btn-outline btn-sm" type="button" id="btnReload">🔄 Muat Ulang Data</button>
+      <div class="ppt-brand" id="brandBox" hidden>
+        <img id="brandLogo" alt="">
+        <div style="font-size:.8rem;">
+          <div style="font-weight:700;" id="brandName"></div>
+          <div class="muted"><span class="swatch" id="brandSwatch"></span><span id="brandTheme"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="deptSummary" class="ppt-summary" hidden></div>
+    <div id="pptStatus" class="ppt-status"></div>
+
+    <div class="ppt-grid" id="pptBody" hidden>
+      <!-- Kolom kiri: data -->
+      <div>
+        <div class="ppt-section-title">
+          <h3>1. Data akun yang dimasukkan</h3>
+          <div class="ppt-tools">
+            <button class="btn btn-outline btn-sm" type="button" data-akun-preset="filled">Yang terisi</button>
+            <button class="btn btn-outline btn-sm" type="button" data-akun-preset="all">Semua akun dept</button>
+            <button class="btn btn-outline btn-sm" type="button" data-akun-preset="none">Kosongkan</button>
+          </div>
+        </div>
+        <div class="ppt-checklist" id="akunList"></div>
+
+        <div class="ppt-section-title" style="margin-top:18px;">
+          <h3>2. Proyek / site yang dimasukkan</h3>
+          <div class="ppt-tools">
+            <button class="btn btn-outline btn-sm" type="button" data-proyek-preset="all">Semua</button>
+            <button class="btn btn-outline btn-sm" type="button" data-proyek-preset="none">Kosongkan</button>
+          </div>
+        </div>
+        <div class="ppt-checklist" id="proyekList" style="max-height:240px;"></div>
+
+        <div class="ppt-section-title" style="margin-top:18px;"><h3>3. Pengaturan presentasi</h3></div>
+        <div class="ppt-opts">
+          <div>
+            <label for="optTitle">Judul presentasi</label>
+            <input type="text" id="optTitle" maxlength="120">
+          </div>
+          <div>
+            <label for="optPresenter">Disusun oleh</label>
+            <input type="text" id="optPresenter" maxlength="80">
+          </div>
+          <div>
+            <label for="optUnit">Satuan angka</label>
+            <select id="optUnit">
+              <option value="1">Rupiah penuh</option>
+              <option value="1000">Ribuan (Rp ribu)</option>
+              <option value="1000000" selected>Jutaan (Rp juta)</option>
+              <option value="1000000000">Miliaran (Rp miliar)</option>
+            </select>
+          </div>
+          <div>
+            <label for="optTopN">Jumlah Top akun / item</label>
+            <select id="optTopN">
+              <option value="5">Top 5</option>
+              <option value="10" selected>Top 10</option>
+              <option value="15">Top 15</option>
+            </select>
+          </div>
+          <div>
+            <label for="optCompare">Pembanding 2026</label>
+            <select id="optCompare">
+              <option value="budget" selected>Budget 2026 (data akun)</option>
+              <option value="none">Tanpa pembanding</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:flex; gap:6px; align-items:center; margin-top:22px; text-transform:none; letter-spacing:0;">
+              <input type="checkbox" id="optDep" style="width:auto; margin:0;"> Tambah depresiasi otomatis ke total
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kolom kanan: slide -->
+      <div>
+        <div class="ppt-section-title">
+          <h3>4. Slide yang dibuat</h3>
+          <div class="ppt-tools">
+            <button class="btn btn-outline btn-sm" type="button" data-slide-preset="default">Standar</button>
+            <button class="btn btn-outline btn-sm" type="button" data-slide-preset="all">Semua</button>
+            <button class="btn btn-outline btn-sm" type="button" data-slide-preset="exec">Ringkas</button>
+          </div>
+        </div>
+        <div class="ppt-slide-list" id="slideList"></div>
+      </div>
+    </div>
+
+    <div class="ppt-generate-bar" id="generateBar" hidden>
+      <button class="btn btn-primary" type="button" id="btnGenerate">📽️ Generate PowerPoint (.pptx)</button>
+      <span class="muted" id="generateInfo"></span>
+    </div>
+  </div>
+</div>
+
+<script src="auth.js"></script>
+<script src="vendor/pptxgen.bundle.js"></script>
+<script src="ppt.js"></script>
+</body>
+</html>

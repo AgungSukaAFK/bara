@@ -1,0 +1,1228 @@
+{
+  "departemen": [
+    "HR",
+    "GA",
+    "IT",
+    "HSE",
+    "LEGAL",
+    "SERVICE",
+    "WAREHOUSE",
+    "PURCHASING",
+    "LOGISTIK",
+    "FINANCE"
+  ],
+  "proyek": [
+    "AMM MIFA",
+    "Branch Tanjung Enim",
+    "Jakarta",
+    "AMM IPT Tabang",
+    "PPA BIB",
+    "AMM TAL",
+    "AMM DIZAMATRA",
+    "Branch Balikpapan",
+    "PPA MIP",
+    "PPA Bukit Asam",
+    "UT-Manado",
+    "AMM BGE",
+    "PPA AMI"
+  ],
+  "dept_proyek_map": {
+    "HR": [
+      "AMM MIFA",
+      "Branch Tanjung Enim",
+      "Jakarta",
+      "AMM IPT Tabang",
+      "PPA BIB",
+      "AMM TAL",
+      "AMM DIZAMATRA",
+      "Branch Balikpapan",
+      "PPA MIP",
+      "PPA Bukit Asam",
+      "UT-Manado",
+      "AMM BGE",
+      "PPA AMI"
+    ],
+    "GA": [
+      "AMM MIFA",
+      "Branch Tanjung Enim",
+      "Jakarta",
+      "AMM IPT Tabang",
+      "PPA BIB",
+      "AMM TAL",
+      "AMM DIZAMATRA",
+      "Branch Balikpapan",
+      "PPA MIP",
+      "PPA Bukit Asam",
+      "UT-Manado",
+      "AMM BGE",
+      "PPA AMI"
+    ],
+    "IT": [
+      "AMM MIFA",
+      "Branch Tanjung Enim",
+      "Jakarta",
+      "AMM IPT Tabang",
+      "PPA BIB",
+      "AMM TAL",
+      "AMM DIZAMATRA",
+      "Branch Balikpapan",
+      "PPA MIP",
+      "PPA Bukit Asam",
+      "UT-Manado",
+      "AMM BGE",
+      "PPA AMI"
+    ],
+    "HSE": [
+      "AMM MIFA",
+      "Branch Tanjung Enim",
+      "Jakarta",
+      "AMM IPT Tabang",
+      "PPA BIB",
+      "AMM TAL",
+      "AMM DIZAMATRA",
+      "Branch Balikpapan",
+      "PPA MIP",
+      "PPA Bukit Asam",
+      "UT-Manado",
+      "AMM BGE",
+      "PPA AMI"
+    ],
+    "LEGAL": [
+      "AMM MIFA",
+      "Branch Tanjung Enim",
+      "Jakarta",
+      "AMM IPT Tabang",
+      "PPA BIB",
+      "AMM TAL",
+      "AMM DIZAMATRA",
+      "Branch Balikpapan",
+      "PPA MIP",
+      "PPA Bukit Asam",
+      "UT-Manado",
+      "AMM BGE",
+      "PPA AMI"
+    ],
+    "SERVICE": [
+      "AMM MIFA",
+      "Branch Tanjung Enim",
+      "Jakarta",
+      "AMM IPT Tabang",
+      "PPA BIB",
+      "AMM TAL",
+      "AMM DIZAMATRA",
+      "Branch Balikpapan",
+      "PPA MIP",
+      "PPA Bukit Asam",
+      "UT-Manado",
+      "AMM BGE",
+      "PPA AMI"
+    ],
+    "WAREHOUSE": [
+      "AMM MIFA",
+      "Branch Tanjung Enim",
+      "Jakarta",
+      "AMM IPT Tabang",
+      "PPA BIB",
+      "AMM TAL",
+      "AMM DIZAMATRA",
+      "Branch Balikpapan",
+      "PPA MIP",
+      "PPA Bukit Asam",
+      "UT-Manado",
+      "AMM BGE",
+      "PPA AMI"
+    ],
+    "PURCHASING": [
+      "AMM MIFA",
+      "Branch Tanjung Enim",
+      "Jakarta",
+      "AMM IPT Tabang",
+      "PPA BIB",
+      "AMM TAL",
+      "AMM DIZAMATRA",
+      "Branch Balikpapan",
+      "PPA MIP",
+      "PPA Bukit Asam",
+      "UT-Manado",
+      "AMM BGE",
+      "PPA AMI"
+    ],
+    "LOGISTIK": [
+      "AMM MIFA",
+      "Branch Tanjung Enim",
+      "Jakarta",
+      "AMM IPT Tabang",
+      "PPA BIB",
+      "AMM TAL",
+      "AMM DIZAMATRA",
+      "Branch Balikpapan",
+      "PPA MIP",
+      "PPA Bukit Asam",
+      "UT-Manado",
+      "AMM BGE",
+      "PPA AMI"
+    ],
+    "FINANCE": [
+      "AMM MIFA",
+      "Branch Tanjung Enim",
+      "Jakarta",
+      "AMM IPT Tabang",
+      "PPA BIB",
+      "AMM TAL",
+      "AMM DIZAMATRA",
+      "Branch Balikpapan",
+      "PPA MIP",
+      "PPA Bukit Asam",
+      "UT-Manado",
+      "AMM BGE",
+      "PPA AMI"
+    ]
+  },
+  "dept_akun_map": {
+    "HR": [
+      "Bi. Ekspedisi Domestic",
+      "Biaya Peralatan Kerja",
+      "Depresiasi Kendaraan",
+      "Depresiasi Peralatan Kerja",
+      "BIaya STNK, KIR & Pajak Kendaraan",
+      "Beban Lain",
+      "Beban lain-lain",
+      "Biaya ATK",
+      "Biaya Adm Bank & Buku Cek/Giro",
+      "Biaya Admin Pinjaman Bank",
+      "Biaya Air",
+      "Biaya Asuransi Jiwa",
+      "Biaya Asuransi Kebakaran",
+      "Biaya Asuransi Kendaraan",
+      "Biaya BBM",
+      "Biaya Commision Fee",
+      "Biaya E-Toll card",
+      "Biaya Entertainment (Umum)",
+      "Biaya Iuran Lingkungan",
+      "Biaya Kantor HO",
+      "Biaya Kantor Site",
+      "Biaya Kebutuhan Dapur",
+      "Biaya Listrik",
+      "Biaya Materai",
+      "Biaya Material Renovasi Gedung",
+      "Biaya Ongkos Kirim",
+      "Biaya PPh 23",
+      "Biaya Pajak",
+      "Biaya Pajak (PBB)",
+      "Biaya Pemeliharaan Gedung",
+      "Biaya Pemeliharaan Kendaraan",
+      "Biaya Pemeliharaan Peralatan Kantor",
+      "Biaya Penyusutan Gedung",
+      "Biaya Penyusutan Kendaraan",
+      "Biaya Penyusutan Peralatan Kerja",
+      "Biaya Penyusutan Peralatan kantor",
+      "Biaya Percetakan",
+      "Biaya Perlengkapan Kantor",
+      "Biaya Sewa Gedung",
+      "Biaya Sewa Kendaraan",
+      "Biaya Sewa Peralatan",
+      "Biaya Sparepart Kendaraan",
+      "Biaya Sumbangan",
+      "Biaya Telekomunikasi Office",
+      "Biaya Telekomunikasi Staff",
+      "Biaya Transportasi",
+      "Biaya Transportasi Direksi",
+      "Gain/Loss Dispossal F.A",
+      "Pendapatan lain"
+    ],
+    "GA": [
+      "Bi. Ekspedisi Domestic",
+      "Biaya Peralatan Kerja",
+      "Depresiasi Kendaraan",
+      "Depresiasi Peralatan Kerja",
+      "BIaya STNK, KIR & Pajak Kendaraan",
+      "Beban Lain",
+      "Beban lain-lain",
+      "Biaya ATK",
+      "Biaya Adm Bank & Buku Cek/Giro",
+      "Biaya Admin Pinjaman Bank",
+      "Biaya Air",
+      "Biaya Asuransi Jiwa",
+      "Biaya Asuransi Kebakaran",
+      "Biaya Asuransi Kendaraan",
+      "Biaya BBM",
+      "Biaya Commision Fee",
+      "Biaya E-Toll card",
+      "Biaya Entertainment (Umum)",
+      "Biaya Iuran Lingkungan",
+      "Biaya Kantor HO",
+      "Biaya Kantor Site",
+      "Biaya Kebutuhan Dapur",
+      "Biaya Listrik",
+      "Biaya Materai",
+      "Biaya Material Renovasi Gedung",
+      "Biaya Ongkos Kirim",
+      "Biaya PPh 23",
+      "Biaya Pajak",
+      "Biaya Pajak (PBB)",
+      "Biaya Pemeliharaan Gedung",
+      "Biaya Pemeliharaan Kendaraan",
+      "Biaya Pemeliharaan Peralatan Kantor",
+      "Biaya Penyusutan Gedung",
+      "Biaya Penyusutan Kendaraan",
+      "Biaya Penyusutan Peralatan Kerja",
+      "Biaya Penyusutan Peralatan kantor",
+      "Biaya Percetakan",
+      "Biaya Perlengkapan Kantor",
+      "Biaya Sewa Gedung",
+      "Biaya Sewa Kendaraan",
+      "Biaya Sewa Peralatan",
+      "Biaya Sparepart Kendaraan",
+      "Biaya Sumbangan",
+      "Biaya Telekomunikasi Office",
+      "Biaya Telekomunikasi Staff",
+      "Biaya Transportasi",
+      "Biaya Transportasi Direksi",
+      "Gain/Loss Dispossal F.A",
+      "Pendapatan lain"
+    ],
+    "IT": [
+      "Bi. Ekspedisi Domestic",
+      "Biaya Peralatan Kerja",
+      "Depresiasi Kendaraan",
+      "Depresiasi Peralatan Kerja",
+      "BIaya STNK, KIR & Pajak Kendaraan",
+      "Beban Lain",
+      "Beban lain-lain",
+      "Biaya ATK",
+      "Biaya Adm Bank & Buku Cek/Giro",
+      "Biaya Admin Pinjaman Bank",
+      "Biaya Air",
+      "Biaya Asuransi Jiwa",
+      "Biaya Asuransi Kebakaran",
+      "Biaya Asuransi Kendaraan",
+      "Biaya BBM",
+      "Biaya Commision Fee",
+      "Biaya E-Toll card",
+      "Biaya Entertainment (Umum)",
+      "Biaya Iuran Lingkungan",
+      "Biaya Kantor HO",
+      "Biaya Kantor Site",
+      "Biaya Kebutuhan Dapur",
+      "Biaya Listrik",
+      "Biaya Materai",
+      "Biaya Material Renovasi Gedung",
+      "Biaya Ongkos Kirim",
+      "Biaya PPh 23",
+      "Biaya Pajak",
+      "Biaya Pajak (PBB)",
+      "Biaya Pemeliharaan Gedung",
+      "Biaya Pemeliharaan Kendaraan",
+      "Biaya Pemeliharaan Peralatan Kantor",
+      "Biaya Penyusutan Gedung",
+      "Biaya Penyusutan Kendaraan",
+      "Biaya Penyusutan Peralatan Kerja",
+      "Biaya Penyusutan Peralatan kantor",
+      "Biaya Percetakan",
+      "Biaya Perlengkapan Kantor",
+      "Biaya Sewa Gedung",
+      "Biaya Sewa Kendaraan",
+      "Biaya Sewa Peralatan",
+      "Biaya Sparepart Kendaraan",
+      "Biaya Sumbangan",
+      "Biaya Telekomunikasi Office",
+      "Biaya Telekomunikasi Staff",
+      "Biaya Transportasi",
+      "Biaya Transportasi Direksi",
+      "Gain/Loss Dispossal F.A",
+      "Pendapatan lain"
+    ],
+    "HSE": [
+      "Bi. Ekspedisi Domestic",
+      "Biaya Peralatan Kerja",
+      "Depresiasi Kendaraan",
+      "Depresiasi Peralatan Kerja",
+      "BIaya STNK, KIR & Pajak Kendaraan",
+      "Beban Lain",
+      "Beban lain-lain",
+      "Biaya ATK",
+      "Biaya Adm Bank & Buku Cek/Giro",
+      "Biaya Admin Pinjaman Bank",
+      "Biaya Air",
+      "Biaya Asuransi Jiwa",
+      "Biaya Asuransi Kebakaran",
+      "Biaya Asuransi Kendaraan",
+      "Biaya BBM",
+      "Biaya Commision Fee",
+      "Biaya E-Toll card",
+      "Biaya Entertainment (Umum)",
+      "Biaya Iuran Lingkungan",
+      "Biaya Kantor HO",
+      "Biaya Kantor Site",
+      "Biaya Kebutuhan Dapur",
+      "Biaya Listrik",
+      "Biaya Materai",
+      "Biaya Material Renovasi Gedung",
+      "Biaya Ongkos Kirim",
+      "Biaya PPh 23",
+      "Biaya Pajak",
+      "Biaya Pajak (PBB)",
+      "Biaya Pemeliharaan Gedung",
+      "Biaya Pemeliharaan Kendaraan",
+      "Biaya Pemeliharaan Peralatan Kantor",
+      "Biaya Penyusutan Gedung",
+      "Biaya Penyusutan Kendaraan",
+      "Biaya Penyusutan Peralatan Kerja",
+      "Biaya Penyusutan Peralatan kantor",
+      "Biaya Percetakan",
+      "Biaya Perlengkapan Kantor",
+      "Biaya Sewa Gedung",
+      "Biaya Sewa Kendaraan",
+      "Biaya Sewa Peralatan",
+      "Biaya Sparepart Kendaraan",
+      "Biaya Sumbangan",
+      "Biaya Telekomunikasi Office",
+      "Biaya Telekomunikasi Staff",
+      "Biaya Transportasi",
+      "Biaya Transportasi Direksi",
+      "Gain/Loss Dispossal F.A",
+      "Pendapatan lain"
+    ],
+    "LEGAL": [
+      "Bi. Ekspedisi Domestic",
+      "Biaya Peralatan Kerja",
+      "Depresiasi Kendaraan",
+      "Depresiasi Peralatan Kerja",
+      "BIaya STNK, KIR & Pajak Kendaraan",
+      "Beban Lain",
+      "Beban lain-lain",
+      "Biaya ATK",
+      "Biaya Adm Bank & Buku Cek/Giro",
+      "Biaya Admin Pinjaman Bank",
+      "Biaya Air",
+      "Biaya Asuransi Jiwa",
+      "Biaya Asuransi Kebakaran",
+      "Biaya Asuransi Kendaraan",
+      "Biaya BBM",
+      "Biaya Commision Fee",
+      "Biaya E-Toll card",
+      "Biaya Entertainment (Umum)",
+      "Biaya Iuran Lingkungan",
+      "Biaya Kantor HO",
+      "Biaya Kantor Site",
+      "Biaya Kebutuhan Dapur",
+      "Biaya Listrik",
+      "Biaya Materai",
+      "Biaya Material Renovasi Gedung",
+      "Biaya Ongkos Kirim",
+      "Biaya PPh 23",
+      "Biaya Pajak",
+      "Biaya Pajak (PBB)",
+      "Biaya Pemeliharaan Gedung",
+      "Biaya Pemeliharaan Kendaraan",
+      "Biaya Pemeliharaan Peralatan Kantor",
+      "Biaya Penyusutan Gedung",
+      "Biaya Penyusutan Kendaraan",
+      "Biaya Penyusutan Peralatan Kerja",
+      "Biaya Penyusutan Peralatan kantor",
+      "Biaya Percetakan",
+      "Biaya Perlengkapan Kantor",
+      "Biaya Sewa Gedung",
+      "Biaya Sewa Kendaraan",
+      "Biaya Sewa Peralatan",
+      "Biaya Sparepart Kendaraan",
+      "Biaya Sumbangan",
+      "Biaya Telekomunikasi Office",
+      "Biaya Telekomunikasi Staff",
+      "Biaya Transportasi",
+      "Biaya Transportasi Direksi",
+      "Gain/Loss Dispossal F.A",
+      "Pendapatan lain"
+    ],
+    "SERVICE": [
+      "Bi. Ekspedisi Domestic",
+      "Biaya Peralatan Kerja",
+      "Depresiasi Kendaraan",
+      "Depresiasi Peralatan Kerja",
+      "BIaya STNK, KIR & Pajak Kendaraan",
+      "Beban Lain",
+      "Beban lain-lain",
+      "Biaya ATK",
+      "Biaya Adm Bank & Buku Cek/Giro",
+      "Biaya Admin Pinjaman Bank",
+      "Biaya Air",
+      "Biaya Asuransi Jiwa",
+      "Biaya Asuransi Kebakaran",
+      "Biaya Asuransi Kendaraan",
+      "Biaya BBM",
+      "Biaya Commision Fee",
+      "Biaya E-Toll card",
+      "Biaya Entertainment (Umum)",
+      "Biaya Iuran Lingkungan",
+      "Biaya Kantor HO",
+      "Biaya Kantor Site",
+      "Biaya Kebutuhan Dapur",
+      "Biaya Listrik",
+      "Biaya Materai",
+      "Biaya Material Renovasi Gedung",
+      "Biaya Ongkos Kirim",
+      "Biaya PPh 23",
+      "Biaya Pajak",
+      "Biaya Pajak (PBB)",
+      "Biaya Pemeliharaan Gedung",
+      "Biaya Pemeliharaan Kendaraan",
+      "Biaya Pemeliharaan Peralatan Kantor",
+      "Biaya Penyusutan Gedung",
+      "Biaya Penyusutan Kendaraan",
+      "Biaya Penyusutan Peralatan Kerja",
+      "Biaya Penyusutan Peralatan kantor",
+      "Biaya Percetakan",
+      "Biaya Perlengkapan Kantor",
+      "Biaya Sewa Gedung",
+      "Biaya Sewa Kendaraan",
+      "Biaya Sewa Peralatan",
+      "Biaya Sparepart Kendaraan",
+      "Biaya Sumbangan",
+      "Biaya Telekomunikasi Office",
+      "Biaya Telekomunikasi Staff",
+      "Biaya Transportasi",
+      "Biaya Transportasi Direksi",
+      "Gain/Loss Dispossal F.A",
+      "Pendapatan lain"
+    ],
+    "WAREHOUSE": [
+      "Bi. Ekspedisi Domestic",
+      "Biaya Peralatan Kerja",
+      "Depresiasi Kendaraan",
+      "Depresiasi Peralatan Kerja",
+      "BIaya STNK, KIR & Pajak Kendaraan",
+      "Beban Lain",
+      "Beban lain-lain",
+      "Biaya ATK",
+      "Biaya Adm Bank & Buku Cek/Giro",
+      "Biaya Admin Pinjaman Bank",
+      "Biaya Air",
+      "Biaya Asuransi Jiwa",
+      "Biaya Asuransi Kebakaran",
+      "Biaya Asuransi Kendaraan",
+      "Biaya BBM",
+      "Biaya Commision Fee",
+      "Biaya E-Toll card",
+      "Biaya Entertainment (Umum)",
+      "Biaya Iuran Lingkungan",
+      "Biaya Kantor HO",
+      "Biaya Kantor Site",
+      "Biaya Kebutuhan Dapur",
+      "Biaya Listrik",
+      "Biaya Materai",
+      "Biaya Material Renovasi Gedung",
+      "Biaya Ongkos Kirim",
+      "Biaya PPh 23",
+      "Biaya Pajak",
+      "Biaya Pajak (PBB)",
+      "Biaya Pemeliharaan Gedung",
+      "Biaya Pemeliharaan Kendaraan",
+      "Biaya Pemeliharaan Peralatan Kantor",
+      "Biaya Penyusutan Gedung",
+      "Biaya Penyusutan Kendaraan",
+      "Biaya Penyusutan Peralatan Kerja",
+      "Biaya Penyusutan Peralatan kantor",
+      "Biaya Percetakan",
+      "Biaya Perlengkapan Kantor",
+      "Biaya Sewa Gedung",
+      "Biaya Sewa Kendaraan",
+      "Biaya Sewa Peralatan",
+      "Biaya Sparepart Kendaraan",
+      "Biaya Sumbangan",
+      "Biaya Telekomunikasi Office",
+      "Biaya Telekomunikasi Staff",
+      "Biaya Transportasi",
+      "Biaya Transportasi Direksi",
+      "Gain/Loss Dispossal F.A",
+      "Pendapatan lain"
+    ],
+    "PURCHASING": [
+      "Bi. Ekspedisi Domestic",
+      "Biaya Peralatan Kerja",
+      "Depresiasi Kendaraan",
+      "Depresiasi Peralatan Kerja",
+      "BIaya STNK, KIR & Pajak Kendaraan",
+      "Beban Lain",
+      "Beban lain-lain",
+      "Biaya ATK",
+      "Biaya Adm Bank & Buku Cek/Giro",
+      "Biaya Admin Pinjaman Bank",
+      "Biaya Air",
+      "Biaya Asuransi Jiwa",
+      "Biaya Asuransi Kebakaran",
+      "Biaya Asuransi Kendaraan",
+      "Biaya BBM",
+      "Biaya Commision Fee",
+      "Biaya E-Toll card",
+      "Biaya Entertainment (Umum)",
+      "Biaya Iuran Lingkungan",
+      "Biaya Kantor HO",
+      "Biaya Kantor Site",
+      "Biaya Kebutuhan Dapur",
+      "Biaya Listrik",
+      "Biaya Materai",
+      "Biaya Material Renovasi Gedung",
+      "Biaya Ongkos Kirim",
+      "Biaya PPh 23",
+      "Biaya Pajak",
+      "Biaya Pajak (PBB)",
+      "Biaya Pemeliharaan Gedung",
+      "Biaya Pemeliharaan Kendaraan",
+      "Biaya Pemeliharaan Peralatan Kantor",
+      "Biaya Penyusutan Gedung",
+      "Biaya Penyusutan Kendaraan",
+      "Biaya Penyusutan Peralatan Kerja",
+      "Biaya Penyusutan Peralatan kantor",
+      "Biaya Percetakan",
+      "Biaya Perlengkapan Kantor",
+      "Biaya Sewa Gedung",
+      "Biaya Sewa Kendaraan",
+      "Biaya Sewa Peralatan",
+      "Biaya Sparepart Kendaraan",
+      "Biaya Sumbangan",
+      "Biaya Telekomunikasi Office",
+      "Biaya Telekomunikasi Staff",
+      "Biaya Transportasi",
+      "Biaya Transportasi Direksi",
+      "Gain/Loss Dispossal F.A",
+      "Pendapatan lain"
+    ],
+    "LOGISTIK": [
+      "Bi. Ekspedisi Domestic",
+      "Biaya Peralatan Kerja",
+      "Depresiasi Kendaraan",
+      "Depresiasi Peralatan Kerja",
+      "BIaya STNK, KIR & Pajak Kendaraan",
+      "Beban Lain",
+      "Beban lain-lain",
+      "Biaya ATK",
+      "Biaya Adm Bank & Buku Cek/Giro",
+      "Biaya Admin Pinjaman Bank",
+      "Biaya Air",
+      "Biaya Asuransi Jiwa",
+      "Biaya Asuransi Kebakaran",
+      "Biaya Asuransi Kendaraan",
+      "Biaya BBM",
+      "Biaya Commision Fee",
+      "Biaya E-Toll card",
+      "Biaya Entertainment (Umum)",
+      "Biaya Iuran Lingkungan",
+      "Biaya Kantor HO",
+      "Biaya Kantor Site",
+      "Biaya Kebutuhan Dapur",
+      "Biaya Listrik",
+      "Biaya Materai",
+      "Biaya Material Renovasi Gedung",
+      "Biaya Ongkos Kirim",
+      "Biaya PPh 23",
+      "Biaya Pajak",
+      "Biaya Pajak (PBB)",
+      "Biaya Pemeliharaan Gedung",
+      "Biaya Pemeliharaan Kendaraan",
+      "Biaya Pemeliharaan Peralatan Kantor",
+      "Biaya Penyusutan Gedung",
+      "Biaya Penyusutan Kendaraan",
+      "Biaya Penyusutan Peralatan Kerja",
+      "Biaya Penyusutan Peralatan kantor",
+      "Biaya Percetakan",
+      "Biaya Perlengkapan Kantor",
+      "Biaya Sewa Gedung",
+      "Biaya Sewa Kendaraan",
+      "Biaya Sewa Peralatan",
+      "Biaya Sparepart Kendaraan",
+      "Biaya Sumbangan",
+      "Biaya Telekomunikasi Office",
+      "Biaya Telekomunikasi Staff",
+      "Biaya Transportasi",
+      "Biaya Transportasi Direksi",
+      "Gain/Loss Dispossal F.A",
+      "Pendapatan lain"
+    ],
+    "FINANCE": [
+      "Bi. Ekspedisi Domestic",
+      "Biaya Peralatan Kerja",
+      "Depresiasi Kendaraan",
+      "Depresiasi Peralatan Kerja",
+      "BIaya STNK, KIR & Pajak Kendaraan",
+      "Beban Lain",
+      "Beban lain-lain",
+      "Biaya ATK",
+      "Biaya Adm Bank & Buku Cek/Giro",
+      "Biaya Admin Pinjaman Bank",
+      "Biaya Air",
+      "Biaya Asuransi Jiwa",
+      "Biaya Asuransi Kebakaran",
+      "Biaya Asuransi Kendaraan",
+      "Biaya BBM",
+      "Biaya Commision Fee",
+      "Biaya E-Toll card",
+      "Biaya Entertainment (Umum)",
+      "Biaya Iuran Lingkungan",
+      "Biaya Kantor HO",
+      "Biaya Kantor Site",
+      "Biaya Kebutuhan Dapur",
+      "Biaya Listrik",
+      "Biaya Materai",
+      "Biaya Material Renovasi Gedung",
+      "Biaya Ongkos Kirim",
+      "Biaya PPh 23",
+      "Biaya Pajak",
+      "Biaya Pajak (PBB)",
+      "Biaya Pemeliharaan Gedung",
+      "Biaya Pemeliharaan Kendaraan",
+      "Biaya Pemeliharaan Peralatan Kantor",
+      "Biaya Penyusutan Gedung",
+      "Biaya Penyusutan Kendaraan",
+      "Biaya Penyusutan Peralatan Kerja",
+      "Biaya Penyusutan Peralatan kantor",
+      "Biaya Percetakan",
+      "Biaya Perlengkapan Kantor",
+      "Biaya Sewa Gedung",
+      "Biaya Sewa Kendaraan",
+      "Biaya Sewa Peralatan",
+      "Biaya Sparepart Kendaraan",
+      "Biaya Sumbangan",
+      "Biaya Telekomunikasi Office",
+      "Biaya Telekomunikasi Staff",
+      "Biaya Transportasi",
+      "Biaya Transportasi Direksi",
+      "Gain/Loss Dispossal F.A",
+      "Pendapatan lain"
+    ]
+  },
+  "active_combinations": [
+    {
+      "dept": "HR",
+      "proyek": "AMM MIFA"
+    },
+    {
+      "dept": "GA",
+      "proyek": "AMM MIFA"
+    },
+    {
+      "dept": "IT",
+      "proyek": "AMM MIFA"
+    },
+    {
+      "dept": "HSE",
+      "proyek": "AMM MIFA"
+    },
+    {
+      "dept": "LEGAL",
+      "proyek": "AMM MIFA"
+    },
+    {
+      "dept": "SERVICE",
+      "proyek": "AMM MIFA"
+    },
+    {
+      "dept": "WAREHOUSE",
+      "proyek": "AMM MIFA"
+    },
+    {
+      "dept": "PURCHASING",
+      "proyek": "AMM MIFA"
+    },
+    {
+      "dept": "LOGISTIK",
+      "proyek": "AMM MIFA"
+    },
+    {
+      "dept": "FINANCE",
+      "proyek": "AMM MIFA"
+    },
+    {
+      "dept": "HR",
+      "proyek": "Branch Tanjung Enim"
+    },
+    {
+      "dept": "GA",
+      "proyek": "Branch Tanjung Enim"
+    },
+    {
+      "dept": "IT",
+      "proyek": "Branch Tanjung Enim"
+    },
+    {
+      "dept": "HSE",
+      "proyek": "Branch Tanjung Enim"
+    },
+    {
+      "dept": "LEGAL",
+      "proyek": "Branch Tanjung Enim"
+    },
+    {
+      "dept": "SERVICE",
+      "proyek": "Branch Tanjung Enim"
+    },
+    {
+      "dept": "WAREHOUSE",
+      "proyek": "Branch Tanjung Enim"
+    },
+    {
+      "dept": "PURCHASING",
+      "proyek": "Branch Tanjung Enim"
+    },
+    {
+      "dept": "LOGISTIK",
+      "proyek": "Branch Tanjung Enim"
+    },
+    {
+      "dept": "FINANCE",
+      "proyek": "Branch Tanjung Enim"
+    },
+    {
+      "dept": "HR",
+      "proyek": "Jakarta"
+    },
+    {
+      "dept": "GA",
+      "proyek": "Jakarta"
+    },
+    {
+      "dept": "IT",
+      "proyek": "Jakarta"
+    },
+    {
+      "dept": "HSE",
+      "proyek": "Jakarta"
+    },
+    {
+      "dept": "LEGAL",
+      "proyek": "Jakarta"
+    },
+    {
+      "dept": "SERVICE",
+      "proyek": "Jakarta"
+    },
+    {
+      "dept": "WAREHOUSE",
+      "proyek": "Jakarta"
+    },
+    {
+      "dept": "PURCHASING",
+      "proyek": "Jakarta"
+    },
+    {
+      "dept": "LOGISTIK",
+      "proyek": "Jakarta"
+    },
+    {
+      "dept": "FINANCE",
+      "proyek": "Jakarta"
+    },
+    {
+      "dept": "HR",
+      "proyek": "AMM IPT Tabang"
+    },
+    {
+      "dept": "GA",
+      "proyek": "AMM IPT Tabang"
+    },
+    {
+      "dept": "IT",
+      "proyek": "AMM IPT Tabang"
+    },
+    {
+      "dept": "HSE",
+      "proyek": "AMM IPT Tabang"
+    },
+    {
+      "dept": "LEGAL",
+      "proyek": "AMM IPT Tabang"
+    },
+    {
+      "dept": "SERVICE",
+      "proyek": "AMM IPT Tabang"
+    },
+    {
+      "dept": "WAREHOUSE",
+      "proyek": "AMM IPT Tabang"
+    },
+    {
+      "dept": "PURCHASING",
+      "proyek": "AMM IPT Tabang"
+    },
+    {
+      "dept": "LOGISTIK",
+      "proyek": "AMM IPT Tabang"
+    },
+    {
+      "dept": "FINANCE",
+      "proyek": "AMM IPT Tabang"
+    },
+    {
+      "dept": "HR",
+      "proyek": "PPA BIB"
+    },
+    {
+      "dept": "GA",
+      "proyek": "PPA BIB"
+    },
+    {
+      "dept": "IT",
+      "proyek": "PPA BIB"
+    },
+    {
+      "dept": "HSE",
+      "proyek": "PPA BIB"
+    },
+    {
+      "dept": "LEGAL",
+      "proyek": "PPA BIB"
+    },
+    {
+      "dept": "SERVICE",
+      "proyek": "PPA BIB"
+    },
+    {
+      "dept": "WAREHOUSE",
+      "proyek": "PPA BIB"
+    },
+    {
+      "dept": "PURCHASING",
+      "proyek": "PPA BIB"
+    },
+    {
+      "dept": "LOGISTIK",
+      "proyek": "PPA BIB"
+    },
+    {
+      "dept": "FINANCE",
+      "proyek": "PPA BIB"
+    },
+    {
+      "dept": "HR",
+      "proyek": "AMM TAL"
+    },
+    {
+      "dept": "GA",
+      "proyek": "AMM TAL"
+    },
+    {
+      "dept": "IT",
+      "proyek": "AMM TAL"
+    },
+    {
+      "dept": "HSE",
+      "proyek": "AMM TAL"
+    },
+    {
+      "dept": "LEGAL",
+      "proyek": "AMM TAL"
+    },
+    {
+      "dept": "SERVICE",
+      "proyek": "AMM TAL"
+    },
+    {
+      "dept": "WAREHOUSE",
+      "proyek": "AMM TAL"
+    },
+    {
+      "dept": "PURCHASING",
+      "proyek": "AMM TAL"
+    },
+    {
+      "dept": "LOGISTIK",
+      "proyek": "AMM TAL"
+    },
+    {
+      "dept": "FINANCE",
+      "proyek": "AMM TAL"
+    },
+    {
+      "dept": "HR",
+      "proyek": "AMM DIZAMATRA"
+    },
+    {
+      "dept": "GA",
+      "proyek": "AMM DIZAMATRA"
+    },
+    {
+      "dept": "IT",
+      "proyek": "AMM DIZAMATRA"
+    },
+    {
+      "dept": "HSE",
+      "proyek": "AMM DIZAMATRA"
+    },
+    {
+      "dept": "LEGAL",
+      "proyek": "AMM DIZAMATRA"
+    },
+    {
+      "dept": "SERVICE",
+      "proyek": "AMM DIZAMATRA"
+    },
+    {
+      "dept": "WAREHOUSE",
+      "proyek": "AMM DIZAMATRA"
+    },
+    {
+      "dept": "PURCHASING",
+      "proyek": "AMM DIZAMATRA"
+    },
+    {
+      "dept": "LOGISTIK",
+      "proyek": "AMM DIZAMATRA"
+    },
+    {
+      "dept": "FINANCE",
+      "proyek": "AMM DIZAMATRA"
+    },
+    {
+      "dept": "HR",
+      "proyek": "Branch Balikpapan"
+    },
+    {
+      "dept": "GA",
+      "proyek": "Branch Balikpapan"
+    },
+    {
+      "dept": "IT",
+      "proyek": "Branch Balikpapan"
+    },
+    {
+      "dept": "HSE",
+      "proyek": "Branch Balikpapan"
+    },
+    {
+      "dept": "LEGAL",
+      "proyek": "Branch Balikpapan"
+    },
+    {
+      "dept": "SERVICE",
+      "proyek": "Branch Balikpapan"
+    },
+    {
+      "dept": "WAREHOUSE",
+      "proyek": "Branch Balikpapan"
+    },
+    {
+      "dept": "PURCHASING",
+      "proyek": "Branch Balikpapan"
+    },
+    {
+      "dept": "LOGISTIK",
+      "proyek": "Branch Balikpapan"
+    },
+    {
+      "dept": "FINANCE",
+      "proyek": "Branch Balikpapan"
+    },
+    {
+      "dept": "HR",
+      "proyek": "PPA MIP"
+    },
+    {
+      "dept": "GA",
+      "proyek": "PPA MIP"
+    },
+    {
+      "dept": "IT",
+      "proyek": "PPA MIP"
+    },
+    {
+      "dept": "HSE",
+      "proyek": "PPA MIP"
+    },
+    {
+      "dept": "LEGAL",
+      "proyek": "PPA MIP"
+    },
+    {
+      "dept": "SERVICE",
+      "proyek": "PPA MIP"
+    },
+    {
+      "dept": "WAREHOUSE",
+      "proyek": "PPA MIP"
+    },
+    {
+      "dept": "PURCHASING",
+      "proyek": "PPA MIP"
+    },
+    {
+      "dept": "LOGISTIK",
+      "proyek": "PPA MIP"
+    },
+    {
+      "dept": "FINANCE",
+      "proyek": "PPA MIP"
+    },
+    {
+      "dept": "HR",
+      "proyek": "PPA Bukit Asam"
+    },
+    {
+      "dept": "GA",
+      "proyek": "PPA Bukit Asam"
+    },
+    {
+      "dept": "IT",
+      "proyek": "PPA Bukit Asam"
+    },
+    {
+      "dept": "HSE",
+      "proyek": "PPA Bukit Asam"
+    },
+    {
+      "dept": "LEGAL",
+      "proyek": "PPA Bukit Asam"
+    },
+    {
+      "dept": "SERVICE",
+      "proyek": "PPA Bukit Asam"
+    },
+    {
+      "dept": "WAREHOUSE",
+      "proyek": "PPA Bukit Asam"
+    },
+    {
+      "dept": "PURCHASING",
+      "proyek": "PPA Bukit Asam"
+    },
+    {
+      "dept": "LOGISTIK",
+      "proyek": "PPA Bukit Asam"
+    },
+    {
+      "dept": "FINANCE",
+      "proyek": "PPA Bukit Asam"
+    },
+    {
+      "dept": "HR",
+      "proyek": "UT-Manado"
+    },
+    {
+      "dept": "GA",
+      "proyek": "UT-Manado"
+    },
+    {
+      "dept": "IT",
+      "proyek": "UT-Manado"
+    },
+    {
+      "dept": "HSE",
+      "proyek": "UT-Manado"
+    },
+    {
+      "dept": "LEGAL",
+      "proyek": "UT-Manado"
+    },
+    {
+      "dept": "SERVICE",
+      "proyek": "UT-Manado"
+    },
+    {
+      "dept": "WAREHOUSE",
+      "proyek": "UT-Manado"
+    },
+    {
+      "dept": "PURCHASING",
+      "proyek": "UT-Manado"
+    },
+    {
+      "dept": "LOGISTIK",
+      "proyek": "UT-Manado"
+    },
+    {
+      "dept": "FINANCE",
+      "proyek": "UT-Manado"
+    },
+    {
+      "dept": "HR",
+      "proyek": "AMM BGE"
+    },
+    {
+      "dept": "GA",
+      "proyek": "AMM BGE"
+    },
+    {
+      "dept": "IT",
+      "proyek": "AMM BGE"
+    },
+    {
+      "dept": "HSE",
+      "proyek": "AMM BGE"
+    },
+    {
+      "dept": "LEGAL",
+      "proyek": "AMM BGE"
+    },
+    {
+      "dept": "SERVICE",
+      "proyek": "AMM BGE"
+    },
+    {
+      "dept": "WAREHOUSE",
+      "proyek": "AMM BGE"
+    },
+    {
+      "dept": "PURCHASING",
+      "proyek": "AMM BGE"
+    },
+    {
+      "dept": "LOGISTIK",
+      "proyek": "AMM BGE"
+    },
+    {
+      "dept": "FINANCE",
+      "proyek": "AMM BGE"
+    },
+    {
+      "dept": "HR",
+      "proyek": "PPA AMI"
+    },
+    {
+      "dept": "GA",
+      "proyek": "PPA AMI"
+    },
+    {
+      "dept": "IT",
+      "proyek": "PPA AMI"
+    },
+    {
+      "dept": "HSE",
+      "proyek": "PPA AMI"
+    },
+    {
+      "dept": "LEGAL",
+      "proyek": "PPA AMI"
+    },
+    {
+      "dept": "SERVICE",
+      "proyek": "PPA AMI"
+    },
+    {
+      "dept": "WAREHOUSE",
+      "proyek": "PPA AMI"
+    },
+    {
+      "dept": "PURCHASING",
+      "proyek": "PPA AMI"
+    },
+    {
+      "dept": "LOGISTIK",
+      "proyek": "PPA AMI"
+    },
+    {
+      "dept": "FINANCE",
+      "proyek": "PPA AMI"
+    }
+  ],
+  "forecast_site_map": {},
+  "admin_password_enabled": false,
+  "asset_threshold": 5000000,
+  "depreciation_years": 5,
+  "compare_cogs_rp": 0,
+  "compare_cogs_updated_at": "",
+  "custom_akun_list": [],
+  "deleted_akun_list": [],
+  "kuesioner_closed": false,
+  "kuesioner_closed_message": "Waktu pengisian Kuesioner Budget 2027 sudah ditutup. Silakan hubungi tim Finance / Admin apabila memerlukan akses revisi.",
+  "kuesioner_closed_at": "",
+  "peralatan_dept_rule_v1": true,
+  "next_budget_seq": 1
+}
