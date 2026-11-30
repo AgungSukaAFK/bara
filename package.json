@@ -8,9 +8,10 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env.lourdes server.mjs",
-    "check": "node --check server.mjs && node --check api/smart-asset.js"
+    "check": "node --check server.mjs && node --check api/smart-asset.js && node --check budget/server.js && node --check budget/db_client.js && for f in budget/public/*.js; do node --check \"$f\" || exit 1; done"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.119.2"
+    "@supabase/supabase-js": "^2.119.2",
+    "exceljs": "^4.4.0"
   }
 }

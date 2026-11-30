@@ -16,3 +16,9 @@ __pycache__/
 supabase/.temp/
 
 node_modules/
+
+# Budget: file runtime mode lokal lama & backup
+budget/submissions.json
+budget/forecast_2027.json
+budget/*_changes.json
+Backup_*.json

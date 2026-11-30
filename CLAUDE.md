@@ -16,8 +16,9 @@ App ini memakai Supabase Lourdes (db.lourdes.cloud). app_id / schema = `smartbar
   lain (ISO HARIZAL): jangan pakai `--linked`.
 
 ## Aplikasi Budget 2027 di /budget/ (2026-11-27)
-- Budget tetap app/container terpisah (repo `~/project/AB`; nanti dipindah ke repo ini lalu repo AB pensiun).
-  `server.mjs` meneruskan `/budget/*` ke env `BUDGET_UPSTREAM` (prefix dipotong, streaming). UI & logic Budget tidak diubah.
+- Kode Budget ada di `budget/` (dipindah dari repo `~/project/AB` 2026-11-30 dengan riwayat git; repo AB pensiun,
+  semua pengembangan Budget di sini). `server.mjs` memanggil handler `budget/server.js` langsung (proses yang sama,
+  prefix `/budget` dipotong), tanpa proxy/`BUDGET_UPSTREAM`. Detail Budget: [budget/CLAUDE.md](budget/CLAUDE.md).
 - Satu gerbang login: halaman login Budget dimatikan. `budget-gate.html` mengirim access token Supabase sesi BARA ke
   `/budget/api/auth/sso`; server Budget memverifikasi token, role `app_access` (budget/platform), dan company.
   `budget-gate.html` sengaja tidak memuat `core.js` (core mengarahkan akun khusus-Budget ke gerbang: hindari loop).
@@ -26,5 +27,5 @@ App ini memakai Supabase Lourdes (db.lourdes.cloud). app_id / schema = `smartbar
 - Akun tanpa akses smartbara tapi punya akses budget tetap bisa login dan langsung diarahkan ke `/budget/`.
 - Logout dua arah: logout BARA memanggil `/budget/api/auth/logout`; logout Budget ke `login.html?logout=1`.
 - Card Dashboard "Budget 2027 Departemen" (pengganti card Budget Creator, menu Budget Creator disembunyikan):
-  `core.loadBudgetDeptTotals()` → `POST /budget/api/bara/dept-totals` (endpoint read-only di repo AB, verifikasi token
+  `core.loadBudgetDeptTotals()` → `POST /budget/api/bara/dept-totals` (endpoint read-only di `budget/server.js`, verifikasi token
   BARA seperti SSO, tanpa membuat sesi). LOURDES = GMI+GIS dijumlah; disaring dept aktif BARA (nama asli atau alias dept Budget).

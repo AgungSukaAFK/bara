@@ -25,15 +25,15 @@ function createDatabaseClient() {
   const supabaseUrl = String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
   // Lourdes memakai key format baru (sb_secret_…); nama lama tetap diterima.
   const supabaseKey = String(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-  // Schema app di Supabase Lourdes (mis. "budget"); kosong = schema default "public".
-  const supabaseSchema = String(process.env.SUPABASE_DB_SCHEMA || "").trim();
+  // Schema app Budget di Supabase Lourdes. Tetap "budget" (env SUPABASE_DB_SCHEMA tidak dipakai lagi karena
+  // Budget kini berjalan di proses yang sama dengan Smart BARA yang memakai schema smartbara).
+  const supabaseSchema = "budget";
 
   // App sudah pindah penuh ke Supabase Lourdes: tanpa env ini server tidak boleh jalan
   // (dulu jatuh ke mode file lokal / Neon dan diam-diam memakai data kosong).
   const missing = [];
   if (!supabaseUrl) missing.push("SUPABASE_URL");
   if (!supabaseKey) missing.push("SUPABASE_SECRET_KEY");
-  if (!supabaseSchema) missing.push("SUPABASE_DB_SCHEMA");
   if (missing.length > 0) {
     throw new Error("Env database Supabase Lourdes belum diisi: " + missing.join(", ") +
       ". Isi di .env.lourdes (lokal) atau env hosting.");
