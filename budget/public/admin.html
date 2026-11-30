@@ -40,7 +40,7 @@
       <label>Filter Proyek</label>
       <select id="fProyek"><option value="">Semua</option></select>
       <label for="fSearchSubmission">Cari Cepat</label>
-      <input type="search" id="fSearchSubmission" placeholder="Cari dept, proyek, pengisi, atau akun..." style="min-width:220px; flex:1;" oninput="onSearchFilterChange()">
+      <input type="search" id="fSearchSubmission" autocomplete="off" placeholder="Cari dept, proyek, pengisi, atau akun..." style="min-width:220px; flex:1;" oninput="onSearchFilterChange()">
       <button class="btn btn-outline btn-sm" type="button" onclick="resetAdminFilters()">✕ Reset</button>
       <button class="btn btn-outline btn-sm" type="button" onclick="location.reload()">🔄 Muat Ulang</button>
       <button class="btn btn-success btn-sm" type="button" onclick="exportExcel()">⬇️ Export Excel</button>
@@ -563,7 +563,7 @@
       <div class="detail-field">
         <label for="inputBackupRestorePassword">🔐 Password Otorisasi (Wajib untuk Download Backup &amp; Restore):</label>
         <div style="display:flex;gap:6px;align-items:center;">
-          <input type="password" id="inputBackupRestorePassword" placeholder="Masukkan password otorisasi..." autocomplete="off" onkeydown="if(event.key==='Enter'){ event.preventDefault(); eksekusiBackupRestore(); }">
+          <input type="password" id="inputBackupRestorePassword" placeholder="Masukkan password otorisasi..." autocomplete="new-password" onkeydown="if(event.key==='Enter'){ event.preventDefault(); eksekusiBackupRestore(); }">
           <button class="btn btn-outline btn-sm" type="button" onclick="toggleBackupRestorePasswordVisibility()" title="Tampilkan/Sembunyikan password">👁️</button>
         </div>
       </div>
@@ -591,7 +591,7 @@
       <div class="detail-field">
         <label for="inputDeleteSubPassword">🔐 Masukkan Password Otorisasi:</label>
         <div style="display:flex;gap:6px;align-items:center;">
-          <input type="password" id="inputDeleteSubPassword" placeholder="Masukkan password otorisasi..." autocomplete="off" onkeydown="if(event.key==='Enter'){ event.preventDefault(); konfirmasiDeleteSubmission(); }">
+          <input type="password" id="inputDeleteSubPassword" placeholder="Masukkan password otorisasi..." autocomplete="new-password" onkeydown="if(event.key==='Enter'){ event.preventDefault(); konfirmasiDeleteSubmission(); }">
           <button class="btn btn-outline btn-sm" type="button" onclick="toggleDeleteSubPasswordVisibility()" title="Tampilkan/Sembunyikan password">👁️</button>
         </div>
       </div>

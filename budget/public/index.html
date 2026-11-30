@@ -48,7 +48,7 @@
         <p class="muted" style="margin:0 0 12px 0; font-size:.85rem;">Bagi Admin yang sudah memiliki password akses, silakan login di bawah ini untuk tetap membuka kuesioner.</p>
         <label for="inputKuesionerAdminPassword" style="font-size:.84rem; font-weight:700;">Password Akses Admin</label>
         <div class="kuesioner-closed-admin-row">
-          <input type="password" id="inputKuesionerAdminPassword" placeholder="Masukkan password akses admin..." autocomplete="current-password" onkeydown="if(event.key==='Enter'){ event.preventDefault(); unlockKuesionerDenganPasswordAdmin(); }" style="flex:1; min-width:200px; padding:11px 14px; font-size:.95rem;">
+          <input type="password" id="inputKuesionerAdminPassword" placeholder="Masukkan password akses admin..." autocomplete="new-password" onkeydown="if(event.key==='Enter'){ event.preventDefault(); unlockKuesionerDenganPasswordAdmin(); }" style="flex:1; min-width:200px; padding:11px 14px; font-size:.95rem;">
           <button class="btn btn-outline" type="button" onclick="toggleKuesionerAdminPwVisibility()" title="Tampilkan / Sembunyikan Password" style="padding:10px 14px;">👁️</button>
           <button class="btn btn-primary" type="button" id="btnUnlockKuesionerAdmin" onclick="unlockKuesionerDenganPasswordAdmin()" style="padding:11px 20px; font-size:.94rem;">🔓 Login Akses Admin</button>
         </div>
@@ -450,7 +450,7 @@
       <p id="descPasswordMoveAll" style="margin:0 0 12px 0; font-size:.9rem; color:var(--text);"></p>
       <label for="inputMoveAllPassword" style="font-size:.82rem; font-weight:700; display:block; margin-bottom:4px;">Masukkan Password Otorisasi:</label>
       <div style="display:flex; gap:6px; align-items:center;">
-        <input type="password" id="inputMoveAllPassword" placeholder="Ketik password..." autocomplete="off" onkeydown="if(event.key==='Enter'){ event.preventDefault(); konfirmasiPasswordMoveAll(); }">
+        <input type="password" id="inputMoveAllPassword" placeholder="Ketik password..." autocomplete="new-password" onkeydown="if(event.key==='Enter'){ event.preventDefault(); konfirmasiPasswordMoveAll(); }">
         <button class="btn btn-outline btn-sm" type="button" onclick="toggleMoveAllPasswordVisibility()" title="Tampilkan/Sembunyikan password">👁️</button>
       </div>
       <div id="errMoveAllPassword" class="err-msg" style="margin-top:8px; font-size:.84rem; min-height:18px;"></div>
@@ -492,7 +492,7 @@
       <div id="wrapMoveDeptPassword" style="margin-top:10px;" hidden>
         <label for="inputMoveDeptPassword">🔐 Password Otorisasi (Admin / Pindah Data)</label>
         <div style="display:flex; gap:6px; align-items:center;">
-          <input type="password" id="inputMoveDeptPassword" placeholder="Masukkan password otorisasi..." autocomplete="off">
+          <input type="password" id="inputMoveDeptPassword" placeholder="Masukkan password otorisasi..." autocomplete="new-password">
           <button class="btn btn-outline btn-sm" type="button" onclick="toggleMoveDeptPasswordVisibility()" title="Tampilkan/Sembunyikan password">👁️</button>
         </div>
       </div>
@@ -718,7 +718,7 @@
       <div class="detail-field">
         <label for="inputBackupRestorePassword">🔐 Password Otorisasi (Wajib untuk Download Backup &amp; Restore):</label>
         <div style="display:flex;gap:6px;align-items:center;">
-          <input type="password" id="inputBackupRestorePassword" placeholder="Masukkan password otorisasi..." autocomplete="off" onkeydown="if(event.key==='Enter'){ event.preventDefault(); eksekusiBackupRestore(); }">
+          <input type="password" id="inputBackupRestorePassword" placeholder="Masukkan password otorisasi..." autocomplete="new-password" onkeydown="if(event.key==='Enter'){ event.preventDefault(); eksekusiBackupRestore(); }">
           <button class="btn btn-outline btn-sm" type="button" onclick="toggleBackupRestorePasswordVisibility()" title="Tampilkan/Sembunyikan password">👁️</button>
         </div>
       </div>
