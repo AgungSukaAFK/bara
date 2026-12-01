@@ -444,8 +444,34 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
     },
 
     // --- Approval BOD: satu baris global (GMI + GIS), sengaja tanpa company_code ---
+    // Verifikasi token Smart BARA tanpa syarat akses Budget (card Approval Dashboard dilihat semua staf).
+    async verifyStaffToken(accessToken) {
+      const token = String(accessToken || "").trim();
+      if (!token) return { ok: false, status: 401, error: "Sesi Smart BARA tidak ditemukan. Silakan login kembali." };
+      let authUser = null;
+      try {
+        const r = await fetch(baseUrl + "/auth/v1/user", { headers: { apikey: serviceKey, Authorization: "Bearer " + token }, signal: AbortSignal.timeout(20000) });
+        if (r.ok) authUser = await r.json();
+      } catch (e) {
+        return { ok: false, status: 502, error: "Gagal terhubung ke layanan auth: " + e.message };
+      }
+      if (!authUser || !authUser.id) return { ok: false, status: 401, error: "Sesi Smart BARA tidak valid atau sudah berakhir." };
+      const rows = await supaFetchPublic("/profiles?id=eq." + encodeURIComponent(authUser.id) + "&select=id,full_name,email,is_active,department:departments(code)");
+      const p = Array.isArray(rows) && rows[0];
+      if (!p || !p.is_active) return { ok: false, status: 403, error: "Profil akun tidak aktif." };
+      return {
+        ok: true,
+        user: {
+          id: p.id,
+          email: p.email || authUser.email || "",
+          full_name: p.full_name || "",
+          department_code: String((p.department && p.department.code) || "").trim().toUpperCase()
+        }
+      };
+    },
+
     async loadApproval() {
-      const rows = await supaFetch("/budget_approval?id=eq.1&select=is_locked,approved_by,approved_by_name,approved_at,password_hash,note,updated_at", { method: "GET" });
+      const rows = await supaFetch("/budget_approval?id=eq.1&select=status,is_locked,approved_by,approved_by_name,approved_at,password_hash,note,updated_at", { method: "GET" });
       return Array.isArray(rows) && rows[0] ? rows[0] : null;
     },
 

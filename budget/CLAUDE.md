@@ -36,8 +36,14 @@ App ini memakai Supabase Lourdes (db.lourdes.cloud). app_id / schema = `budget`.
   - Backup/restore ditandai `company`; restore lintas company ditolak (backup lama tanpa field dianggap GMI).
 - **Approval BOD** (2026-12-01, migration `20261201021659_budget_approval.sql`): satu approval mengunci data Budget
   **GMI + GIS sekaligus** (tabel `budget_approval` satu baris global, sengaja tanpa `company_code`; log di `budget_approval_log`).
+  - **Keputusan dibuat dari card Approval di Dashboard Smart BARA** (disatukan 2026-12-01, migration
+    `20261201031950_budget_approval_status.sql`): `POST /api/bara/approval/{status|approve|reject|revoke}` dengan access
+    token Smart BARA (`handleBaraApproval`, tanpa sesi Budget; status boleh dilihat semua staf aktif). Status:
+    `pending` / `approved` (mengunci, `is_locked`) / `rejected` (tidak mengunci, alasan wajib). Endpoint cookie
+    `/api/approval/*` di app Budget hanya status & riwayat (approve/revoke lama -> 410).
   - Approver = akun dengan department `BOD` (dicek ulang dari `public.profiles` tiap aksi). BOD membuat password master saat
-    approve (hash scrypt); cabut approval juga wajib password itu. Approve berikutnya membuat password baru.
+    approve (hash scrypt); membatalkan approval juga wajib password itu. Approve berikutnya membuat password baru.
+    Status approval di Smart BARA tidak lagi disimpan di localStorage (`core.js` membaca dari endpoint di atas).
   - Selama terkunci, `denyIfApprovalLocked` di [server.js](server.js) menolak (423) **setiap** request non-GET kecuali yang ada
     di `APPROVAL_READONLY_POSTS` (export/backup unduh/lookup). Endpoint POST baru otomatis ikut terkunci: kalau endpoint baru
     hanya membaca, daftarkan ke set itu. Password dikirim per request lewat header `X-Budget-Master-Password`

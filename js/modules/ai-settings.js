@@ -120,6 +120,10 @@ window.AISettingsModule = (function() {
         window.addEventListener('smartbara:period_change', renderApprovalAudit);
         window.addEventListener('smartbara:dept_filter_change', renderApprovalAudit);
         window.addEventListener('smartbara:store_loaded', renderApprovalAudit);
+        // Riwayat approval Budget dimuat dari server (bukan localStorage).
+        window.addEventListener('smartbara:approval_change', renderApprovalAudit);
+        window.addEventListener('smartbara:auth_change', () => window.SmartBaraCore.loadBudgetApproval?.());
+        window.SmartBaraCore.loadBudgetApproval?.();
 
         [document.getElementById('aiKeyLabel'), provider, model, document.getElementById('aiApiKey'),
             document.getElementById('aiToggleKey'), document.getElementById('aiSaveKey'), document.getElementById('aiReloadKeys'), document.getElementById('aiLoadModels')]

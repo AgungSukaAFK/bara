@@ -293,93 +293,36 @@
     if (t) { e.preventDefault(); openApprovalPanel(); }
   });
 
+  // Panel status & riwayat. Keputusan approve / reject / batal dibuat dari card Approval di Dashboard Smart BARA.
   async function openApprovalPanel() {
     const status = await loadApprovalStatus();
-    if (!status || !status.can_approve) { alert("Hanya akun departemen BOD yang dapat mengelola approval Budget."); return; }
-    const locked = !!status.locked;
-    const formHtml = locked
-      ? `<form id="approvalForm" autocomplete="off">
-           <p style="margin:16px 0 0;">Mencabut approval membuka kembali seluruh data Budget GMI &amp; GIS untuk diubah tanpa password.
-           Setelah dicabut, approval berikutnya membuat password master baru.</p>
-           <label for="apPw">Password master</label>
-           <input type="password" id="apPw" autocomplete="new-password" required>
-           <label for="apNote">Alasan (opsional)</label>
-           <textarea id="apNote" rows="2" maxlength="500"></textarea>
-           <div class="approval-msg" id="apMsg"></div>
-         </form>`
-      : `<form id="approvalForm" autocomplete="off">
-           <p style="margin:16px 0 0;">Menyetujui akan <b>mengunci seluruh data Budget 2027 GMI dan GIS</b>. Setelah itu setiap perubahan data
-           (oleh siapa pun) wajib memasukkan password master yang Anda buat di bawah. Fitur baca, analisa, dan export tetap bisa dipakai.</p>
-           <label for="apPw">Buat password master</label>
-           <input type="password" id="apPw" autocomplete="new-password" minlength="8" required>
-           <div class="approval-hint">Minimal 8 karakter. Simpan baik-baik: password ini tidak bisa dilihat atau dipulihkan.</div>
-           <label for="apPw2">Ulangi password master</label>
-           <input type="password" id="apPw2" autocomplete="new-password" minlength="8" required>
-           <label for="apNote">Catatan approval (opsional)</label>
-           <textarea id="apNote" rows="2" maxlength="500"></textarea>
-           <div class="approval-msg" id="apMsg"></div>
-         </form>`;
+    if (!status) { alert("Status approval Budget tidak dapat dimuat."); return; }
+    const st = status.status || (status.locked ? "approved" : "pending");
+    const box = st === "approved"
+      ? `🔒 <b>Disetujui &amp; terkunci</b> sejak ${escapeHtml(fmtDateTime(status.decided_at || status.approved_at))} oleh <b>${escapeHtml(status.decided_by_name || status.approved_by_name || "-")}</b>.`
+      : st === "rejected"
+        ? `⛔ <b>Ditolak</b> pada ${escapeHtml(fmtDateTime(status.decided_at))} oleh <b>${escapeHtml(status.decided_by_name || "-")}</b>. Data tetap bisa diubah.`
+        : `🟢 <b>Belum diputuskan.</b> Data Budget GMI &amp; GIS masih bisa diubah.`;
     const m = openModal({
       title: "Approval Budget 2027 (BOD)",
       className: "approval-panel",
       bodyHtml: `
-        <div class="approval-status-box ${locked ? "locked" : "open"}">
-          ${locked
-            ? `🔒 <b>Terkunci</b> sejak ${escapeHtml(fmtDateTime(status.approved_at))} oleh <b>${escapeHtml(status.approved_by_name || "-")}</b>.
-               ${status.note ? `<br>Catatan: ${escapeHtml(status.note)}` : ""}`
-            : `🟢 <b>Belum disetujui.</b> Data Budget GMI &amp; GIS masih bisa diubah.`}
+        <div class="approval-status-box ${st === "approved" ? "locked" : "open"}">
+          ${box}${status.note ? `<br>Catatan: ${escapeHtml(status.note)}` : ""}
         </div>
-        ${formHtml}
+        <p class="approval-hint" style="margin-top:10px;">Approve, reject, dan pembatalan dilakukan BOD dari card <b>Approval</b> di Dashboard Smart BARA.</p>
         <h4 style="margin:22px 0 4px;">Riwayat approval &amp; perubahan dengan password master</h4>
         <div id="apLog" class="muted" style="font-size:.85rem;">Memuat…</div>`,
       footerHtml: `
-        <button type="button" class="btn btn-outline btn-sm" id="apCancel">Tutup</button>
-        <button type="submit" form="approvalForm" class="btn ${locked ? "btn-danger" : "btn-success"} btn-sm" id="apSubmit">
-          ${locked ? "Cabut Approval" : "Setujui &amp; Kunci Budget"}</button>`
+        ${hasBaraAccess() ? `<a class="btn btn-primary btn-sm" href="${BARA_HOME}">Buka Dashboard Smart BARA</a>` : ""}
+        <button type="button" class="btn btn-outline btn-sm" id="apCancel">Tutup</button>`
     });
     m.el.querySelector("#apCancel").addEventListener("click", m.close);
     loadApprovalLog(m.el.querySelector("#apLog"));
-
-    m.el.querySelector("#approvalForm").addEventListener("submit", async function (e) {
-      e.preventDefault();
-      const msgEl = m.el.querySelector("#apMsg");
-      const submitBtn = m.el.querySelector("#apSubmit");
-      const pw = m.el.querySelector("#apPw").value;
-      const note = m.el.querySelector("#apNote").value;
-      msgEl.className = "approval-msg";
-      msgEl.textContent = "";
-      const body = { password: pw, note: note };
-      if (!locked) {
-        body.password_confirm = m.el.querySelector("#apPw2").value;
-        if (pw.length < 8) { msgEl.className = "approval-msg err"; msgEl.textContent = "Password master minimal 8 karakter."; return; }
-        if (pw !== body.password_confirm) { msgEl.className = "approval-msg err"; msgEl.textContent = "Konfirmasi password master tidak sama."; return; }
-        if (!confirm("Setujui dan kunci seluruh data Budget 2027 GMI & GIS sekarang?")) return;
-      } else if (!confirm("Cabut approval dan buka kembali data Budget GMI & GIS untuk diubah?")) {
-        return;
-      }
-      submitBtn.disabled = true;
-      try {
-        const r = await nativeFetch(locked ? "api/approval/revoke" : "api/approval/approve", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body)
-        });
-        const d = await r.json().catch(function () { return {}; });
-        if (!r.ok) throw new Error(d.error || "Gagal memproses approval.");
-        m.close();
-        renderApprovalUi(await loadApprovalStatus());
-        alert(locked ? "Approval dicabut. Data Budget GMI & GIS bisa diubah kembali." : "Budget 2027 GMI & GIS disetujui dan dikunci.");
-      } catch (err) {
-        msgEl.className = "approval-msg err";
-        msgEl.textContent = err.message;
-      } finally {
-        submitBtn.disabled = false;
-      }
-    });
   }
 
   async function loadApprovalLog(el) {
-    const labels = { approve: "Approve & kunci", revoke: "Cabut approval", edit: "Ubah data (password master)", wrong_password: "Password salah" };
+    const labels = { approve: "Approve & kunci", reject: "Reject", revoke: "Batalkan keputusan", edit: "Ubah data (password master)", wrong_password: "Password salah" };
     try {
       const r = await nativeFetch("api/approval/log", { cache: "no-store" });
       const d = await r.json().catch(function () { return {}; });

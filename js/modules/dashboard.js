@@ -2537,6 +2537,13 @@ window.DashboardModule = (function() {
         window.addEventListener('smartbara:period_change', () => loadDashboardMetrics());
         window.addEventListener('smartbara:dept_filter_change', () => loadDashboardMetrics());
         window.addEventListener('smartbara:store_loaded', () => loadDashboardMetrics(true));
+        // Status approval Budget dari server (sama untuk semua user); dimuat ulang saat login / tab aktif lagi.
+        window.addEventListener('smartbara:approval_change', () => { renderApprovalStatus(); renderApprovalHistory(); });
+        window.addEventListener('smartbara:auth_change', () => window.SmartBaraCore.loadBudgetApproval());
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') window.SmartBaraCore.loadBudgetApproval();
+        });
+        window.SmartBaraCore.loadBudgetApproval();
         const dashboardTables = new Set([
             'smartbara_store',
             'smartbara_meta',
@@ -2814,128 +2821,161 @@ window.DashboardModule = (function() {
         };
     }
 
+    // Dialog formulir bergaya tema (password / catatan). resolve(objek nilai) atau null bila batal.
+    function openApprovalForm({ title, message, fields, confirmText, danger = false, validate }) {
+        const esc = window.SmartBaraFormatters.escapeHtml;
+        return new Promise(resolve => {
+            document.getElementById('dashApprovalForm')?.remove();
+            const overlay = document.createElement('div');
+            overlay.id = 'dashApprovalForm';
+            overlay.className = 'smartbara-dialog-backdrop';
+            overlay.innerHTML = `
+                <form class="smartbara-dialog glass-panel" role="dialog" aria-modal="true" autocomplete="off">
+                    <div class="smartbara-dialog-header">
+                        <div class="smartbara-dialog-icon smartbara-dialog-icon-${danger ? 'error' : 'warning'} ${danger ? 'danger' : ''}">!</div>
+                        <div class="smartbara-dialog-title-wrap"><div class="smartbara-dialog-title">${esc(title)}</div></div>
+                        <button type="button" class="smartbara-dialog-close" aria-label="Tutup dialog">×</button>
+                    </div>
+                    <div class="smartbara-dialog-body">
+                        <div class="mb-3 text-sm text-slate-300">${esc(message)}</div>
+                        ${fields.map(field => `
+                            <label class="block text-xs font-bold text-slate-300 mt-3 mb-1" for="dashApf_${field.name}">${esc(field.label)}</label>
+                            ${field.type === 'textarea'
+                                ? `<textarea class="form-input w-full" id="dashApf_${field.name}" name="${field.name}" rows="2" maxlength="500"></textarea>`
+                                : `<input class="form-input w-full" id="dashApf_${field.name}" name="${field.name}" type="${field.type || 'text'}" autocomplete="new-password">`}
+                            ${field.hint ? `<div class="text-[11px] text-slate-400 mt-1">${esc(field.hint)}</div>` : ''}
+                        `).join('')}
+                        <div class="text-xs font-semibold text-rose-300 mt-3" data-form-error></div>
+                    </div>
+                    <div class="smartbara-dialog-actions">
+                        <button type="button" class="btn btn-secondary smartbara-dialog-cancel">Batal</button>
+                        <button type="submit" class="btn ${danger ? 'btn-danger' : 'btn-primary'}">${esc(confirmText)}</button>
+                    </div>
+                </form>`;
+            const form = overlay.querySelector('form');
+            const errorEl = overlay.querySelector('[data-form-error]');
+            const close = value => { overlay.remove(); resolve(value); };
+            overlay.querySelector('.smartbara-dialog-close').addEventListener('click', () => close(null));
+            overlay.querySelector('.smartbara-dialog-cancel').addEventListener('click', () => close(null));
+            overlay.addEventListener('click', event => { if (event.target === overlay) close(null); });
+            form.addEventListener('submit', event => {
+                event.preventDefault();
+                const values = Object.fromEntries(fields.map(field => [field.name, form.elements[field.name].value]));
+                const problem = validate ? validate(values) : '';
+                if (problem) { errorEl.textContent = problem; return; }
+                close(values);
+            });
+            document.body.appendChild(overlay);
+            form.querySelector('input, textarea')?.focus();
+        });
+    }
+
+    let approvalBusy = false;
+    async function runApprovalAction(task, successTitle, successMessage) {
+        if (approvalBusy) return;
+        approvalBusy = true;
+        try {
+            await task();
+            window.SmartBaraLayout.notify({ title: successTitle, message: successMessage, type: 'success' });
+        } catch (error) {
+            if (!error?.cancelled) {
+                window.SmartBaraLayout.notify({ title: 'Approval gagal', message: error.message || 'Gagal memproses approval.', type: 'error' });
+            }
+        } finally {
+            approvalBusy = false;
+            renderApprovalStatus();
+            renderApprovalHistory();
+        }
+    }
+
+    // Card Approval = Approval BOD untuk Budget 2027 GMI + GIS (status dari server, sama di semua browser).
     function renderApprovalStatus() {
-        const approval = window.SmartBaraCore.getApprovalState(window.SmartBaraCore.getActivePeriod());
+        const core = window.SmartBaraCore;
+        const approval = core.getApprovalState();
         const badge = document.getElementById('dashApprovalBadge');
         const status = document.getElementById('dashApprovalStatus');
         const meta = document.getElementById('dashApprovalMeta');
         const action = document.getElementById('dashApprovalAction');
         const rejectAction = document.getElementById('dashRejectApprovalAction');
         const bulkAction = document.getElementById('dashBulkApproveButton');
+        const cancelAction = document.getElementById('dashCancelApprovalAction');
         if (!badge || !status || !meta || !action) return;
 
-        const approvalState = String(approval.status || '').toLowerCase();
-        const isApproved = approvalState === 'approved';
-        const isRejected = approvalState === 'rejected';
-        const stateLabel = isApproved ? 'Approved' : isRejected ? 'Rejected' : 'Pending';
-        const stateClass = isApproved ? 'badge-emerald' : isRejected ? 'badge-rose' : 'badge-amber';
-        badge.textContent = stateLabel;
-        badge.className = `badge ${stateClass} text-[10px]`;
+        const isApproved = approval.status === 'approved';
+        const isRejected = approval.status === 'rejected';
+        const when = approval.approved_at ? new Date(approval.approved_at).toLocaleString('id-ID') : '';
+        badge.className = `badge ${isApproved ? 'badge-emerald' : isRejected ? 'badge-rose' : 'badge-amber'} text-[10px]`;
+        badge.textContent = !approval.loaded ? (approval.error ? 'Error' : 'Memuat') : isApproved ? 'Approved' : isRejected ? 'Rejected' : 'Pending';
         status.textContent = isApproved
-            ? `Disetujui oleh ${approval.approved_by || 'Superadmin'}`
+            ? `Disetujui oleh ${approval.approved_by || 'BOD'}`
             : isRejected
-                ? `Ditolak oleh ${approval.approved_by || 'Superadmin'}`
+                ? `Ditolak oleh ${approval.approved_by || 'BOD'}`
                 : 'Belum disetujui';
-        meta.textContent = isApproved
-            ? `Scope: ALL • ${new Date(approval.approved_at || Date.now()).toLocaleString('id-ID')}`
-            : isRejected
-                ? `Ditolak • ${new Date(approval.approved_at || Date.now()).toLocaleString('id-ID')}`
-                : 'Semua Superadmin punya akses di semua departemen';
+        meta.textContent = approval.error && !approval.loaded
+            ? `Status approval tidak dapat dimuat: ${approval.error}`
+            : isApproved
+                ? `${approval.label} terkunci • ${when}`
+                : isRejected
+                    ? `${approval.label} • ${when}${approval.note ? ` • ${approval.note}` : ''}`
+                    : `${approval.label} • keputusan hanya oleh BOD`;
+        meta.title = approval.note || '';
 
-        const canApprove = window.SmartBaraCore.canApproveAllDepartments();
-        const approveHandler = function() {
-            try {
-                const record = window.SmartBaraCore.requireApprovalDecision(window.SmartBaraCore.getActivePeriod(), {
-                    action: 'dashboard_manual_approve',
-                    department_scope: 'ALL',
-                    departments: window.SmartBaraCore.getSelectedDepartments()
-                });
-                if (record?.status === 'approved') {
-                    alert(`Periode ${window.SmartBaraCore.getActivePeriod()} berhasil disetujui oleh ${record.approved_by || 'Superadmin'}.`);
-                    renderApprovalStatus();
-                    renderApprovalHistory();
-                }
-            } catch (error) {
-                alert(error.message || 'Akses approval ditolak.');
-            }
-        };
-
-        const rejectHandler = function() {
-            try {
-                const record = window.SmartBaraCore.rejectApprovalDecision(window.SmartBaraCore.getActivePeriod(), {
-                    action: 'dashboard_manual_reject',
-                    department_scope: 'ALL',
-                    departments: window.SmartBaraCore.getSelectedDepartments()
-                });
-                if (record?.status === 'rejected') {
-                    alert(`Periode ${window.SmartBaraCore.getActivePeriod()} berhasil ditolak oleh ${record.approved_by || 'Superadmin'}.`);
-                    renderApprovalStatus();
-                    renderApprovalHistory();
-                }
-            } catch (error) {
-                alert(error.message || 'Akses approval ditolak.');
-            }
-        };
-
-        const cancelHandler = async function() {
-            const period = window.SmartBaraCore.getActivePeriod();
-            const label = isRejected ? 'penolakan' : 'approval';
-            const confirmed = await window.SmartBaraLayout.confirmDialog({
-                title: `Batalkan ${label}?`,
-                message: `Status periode ${period} akan kembali ke Pending dan perlu diputuskan ulang.`,
-                confirmText: `Batalkan ${label}`,
-                cancelText: 'Kembali',
-                danger: true
+        const canDecide = approval.loaded && core.canDecideApproval();
+        action.classList.toggle('hidden', !canDecide || isApproved);
+        action.onclick = () => runApprovalAction(async () => {
+            const values = await openApprovalForm({
+                title: 'Setujui & kunci Budget 2027',
+                message: 'Seluruh data Budget 2027 GMI dan GIS akan dikunci. Setiap perubahan data setelah ini (oleh siapa pun) wajib memasukkan password master yang Anda buat di sini. Fitur baca, analisa, dan export tetap bisa dipakai.',
+                fields: [
+                    { name: 'password', label: 'Buat password master', type: 'password', hint: 'Minimal 8 karakter. Simpan baik-baik: tidak bisa dilihat atau dipulihkan.' },
+                    { name: 'password_confirm', label: 'Ulangi password master', type: 'password' },
+                    { name: 'note', label: 'Catatan (opsional)', type: 'textarea' }
+                ],
+                confirmText: 'Setujui & Kunci',
+                validate: v => v.password.length < 8 ? 'Password master minimal 8 karakter.' : v.password !== v.password_confirm ? 'Konfirmasi password master tidak sama.' : ''
             });
-            if (!confirmed) return;
-            try {
-                window.SmartBaraCore.cancelApprovalDecision(period, {
-                    departments: window.SmartBaraCore.getSelectedDepartments()
-                });
-                window.SmartBaraLayout.notify({ title: `${isRejected ? 'Penolakan' : 'Approval'} dibatalkan`, message: `Periode ${period} kembali Pending.`, type: 'success' });
-                renderApprovalStatus();
-                renderApprovalHistory();
-            } catch (error) {
-                window.SmartBaraLayout.notify({ title: 'Gagal membatalkan', message: error.message || 'Gagal membatalkan approval.', type: 'error' });
-            }
-        };
-
-        const bulkApproveHandler = function() {
-            try {
-                const record = window.SmartBaraCore.requireApprovalDecision(window.SmartBaraCore.getActivePeriod(), {
-                    action: 'dashboard_bulk_approve_pending',
-                    department_scope: 'ALL',
-                    departments: window.SmartBaraCore.getSelectedDepartments()
-                });
-                if (record?.status === 'approved') {
-                    alert(`Semua pending periode ${window.SmartBaraCore.getActivePeriod()} berhasil di-approve oleh ${record.approved_by || 'Superadmin'}.`);
-                    renderApprovalStatus();
-                    renderApprovalHistory();
-                }
-            } catch (error) {
-                alert(error.message || 'Akses approval ditolak.');
-            }
-        };
-
-        action.classList.toggle('hidden', !canApprove || isApproved || isRejected);
-        action.onclick = approveHandler;
+            if (!values) throw Object.assign(new Error('Dibatalkan.'), { cancelled: true });
+            await core.approveBudget(values);
+        }, 'Budget disetujui', 'Budget 2027 GMI & GIS disetujui dan dikunci.');
 
         if (rejectAction) {
-            rejectAction.classList.toggle('hidden', !canApprove || isApproved || isRejected);
-            rejectAction.onclick = rejectHandler;
+            rejectAction.classList.toggle('hidden', !canDecide || isApproved || isRejected);
+            rejectAction.onclick = () => runApprovalAction(async () => {
+                const values = await openApprovalForm({
+                    title: 'Tolak Budget 2027',
+                    message: 'Budget GMI & GIS ditandai ditolak (data tidak dikunci dan tetap bisa diperbaiki).',
+                    fields: [{ name: 'note', label: 'Alasan penolakan', type: 'textarea' }],
+                    confirmText: 'Tolak Budget',
+                    danger: true,
+                    validate: v => v.note.trim() ? '' : 'Alasan penolakan wajib diisi.'
+                });
+                if (!values) throw Object.assign(new Error('Dibatalkan.'), { cancelled: true });
+                await core.rejectBudget(values);
+            }, 'Budget ditolak', 'Status Budget 2027 GMI & GIS: ditolak.');
         }
 
-        if (bulkAction) {
-            bulkAction.classList.toggle('hidden', !canApprove || isApproved || isRejected);
-            bulkAction.onclick = bulkApproveHandler;
-        }
+        // Approve massal tidak relevan lagi (satu keputusan untuk Budget GMI + GIS).
+        if (bulkAction) bulkAction.classList.add('hidden');
 
-        const cancelAction = document.getElementById('dashCancelApprovalAction');
         if (cancelAction) {
-            const canCancel = window.SmartBaraCore.canCancelApprovalDecision(window.SmartBaraCore.getActivePeriod());
             cancelAction.textContent = isRejected ? '↩️ Batalkan Reject' : '↩️ Batalkan Approval';
-            cancelAction.classList.toggle('hidden', !canCancel);
-            cancelAction.onclick = cancelHandler;
+            cancelAction.classList.toggle('hidden', !(approval.loaded && core.canCancelApprovalDecision()));
+            cancelAction.onclick = () => runApprovalAction(async () => {
+                const values = await openApprovalForm({
+                    title: isApproved ? 'Batalkan approval & buka kunci' : 'Batalkan penolakan',
+                    message: isApproved
+                        ? 'Data Budget GMI & GIS akan terbuka kembali untuk diubah tanpa password. Masukkan password master yang dibuat saat approval.'
+                        : 'Status kembali Pending dan perlu diputuskan ulang.',
+                    fields: isApproved
+                        ? [{ name: 'password', label: 'Password master', type: 'password' }, { name: 'note', label: 'Alasan (opsional)', type: 'textarea' }]
+                        : [{ name: 'note', label: 'Alasan (opsional)', type: 'textarea' }],
+                    confirmText: isApproved ? 'Buka Kunci' : 'Batalkan Reject',
+                    danger: true,
+                    validate: v => (isApproved && !v.password) ? 'Password master wajib diisi.' : ''
+                });
+                if (!values) throw Object.assign(new Error('Dibatalkan.'), { cancelled: true });
+                await core.cancelApprovalDecision(values);
+            }, 'Keputusan dibatalkan', 'Status Budget 2027 kembali Pending.');
         }
     }
 
@@ -2987,7 +3027,8 @@ window.DashboardModule = (function() {
                 const workbook = new ExcelJS.Workbook();
                 const sheet = workbook.addWorksheet('Approval Audit');
                 sheet.columns = [
-                    { header: 'Periode', key: 'period_name', width: 20 },
+                    { header: 'Objek', key: 'period_name', width: 24 },
+                    { header: 'Catatan', key: 'note', width: 36 },
                     { header: 'Status', key: 'status', width: 14 },
                     { header: 'Approver', key: 'approved_by', width: 28 },
                     { header: 'Waktu', key: 'approved_at', width: 22 },
@@ -2996,9 +3037,10 @@ window.DashboardModule = (function() {
                     { header: 'Departemen', key: 'departments', width: 26 }
                 ];
                 const rows = periodFilteredHistory.map(entry => ({
-                    period_name: entry.period_name || '-',
+                    period_name: entry.label || entry.period_name || '-',
+                    note: entry.note || '',
                     status: String(entry.status || 'pending').toUpperCase(),
-                    approved_by: entry.approved_by || entry.approver || 'Superadmin',
+                    approved_by: entry.approved_by || entry.approver || 'BOD',
                     approved_at: entry.approved_at ? new Date(entry.approved_at).toLocaleString('id-ID') : '-',
                     department_scope: entry.department_scope || entry.scope || 'ALL',
                     action: entry.action || 'manual_approve',
@@ -3035,7 +3077,7 @@ window.DashboardModule = (function() {
                             <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-500/15 text-violet-300 text-[12px]">📋</span>
                             <div>
                                 <div class="text-[10px] uppercase tracking-[0.18em] text-slate-400">Approval Audit</div>
-                                <div class="text-xs font-semibold text-white">Status Periode</div>
+                                <div class="text-xs font-semibold text-white">Approval Budget 2027 (BOD)</div>
                             </div>
                         </div>
                         <div class="flex items-center gap-2">
@@ -3093,7 +3135,7 @@ window.DashboardModule = (function() {
                         <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-500/15 text-violet-300 text-[12px]">📋</span>
                         <div>
                             <div class="text-[10px] uppercase tracking-[0.18em] text-slate-400">Approval Audit</div>
-                            <div class="text-xs font-semibold text-white">Status Periode</div>
+                            <div class="text-xs font-semibold text-white">Approval Budget 2027 (BOD)</div>
                         </div>
                     </div>
                     <div class="flex items-center gap-2">
@@ -3137,7 +3179,7 @@ window.DashboardModule = (function() {
                     <table class="audit-table min-w-full text-left text-[11px] text-slate-200">
                         <thead class="bg-slate-900/80 text-slate-300">
                             <tr>
-                                <th class="px-3 py-2 font-bold uppercase tracking-wider">Periode</th>
+                                <th class="px-3 py-2 font-bold uppercase tracking-wider">Objek</th>
                                 <th class="px-3 py-2 font-bold uppercase tracking-wider">Status</th>
                                 <th class="px-3 py-2 font-bold uppercase tracking-wider">Approver</th>
                                 <th class="px-3 py-2 font-bold uppercase tracking-wider">Waktu</th>
@@ -3166,9 +3208,9 @@ window.DashboardModule = (function() {
                                 const departments = Array.isArray(entry.departments) ? entry.departments.join(', ') : (entry.departments || 'ALL');
                                 return `
                                     <tr class="border-t border-white/10">
-                                        <td class="px-3 py-2 font-semibold text-white">${window.Formatters.escapeHtml(entry.period_name || '-')}</td>
+                                        <td class="px-3 py-2 font-semibold text-white">${window.Formatters.escapeHtml(entry.label || entry.period_name || '-')}${entry.note ? `<div class="text-[10px] font-normal text-slate-400">${window.Formatters.escapeHtml(entry.note)}</div>` : ''}</td>
                                         <td class="px-3 py-2"><span class="badge ${statusBadgeClass(status)} text-[10px]">${window.Formatters.escapeHtml(status === 'approved' ? 'Approved' : status === 'rejected' ? 'Rejected' : 'Pending')}</span></td>
-                                        <td class="px-3 py-2 text-slate-200">${window.Formatters.escapeHtml(entry.approved_by || entry.approver || 'Superadmin')}</td>
+                                        <td class="px-3 py-2 text-slate-200">${window.Formatters.escapeHtml(entry.approved_by || entry.approver || 'BOD')}</td>
                                         <td class="px-3 py-2 text-slate-300">${window.Formatters.escapeHtml(when)}</td>
                                         <td class="px-3 py-2 text-slate-300">${window.Formatters.escapeHtml(entry.department_scope || entry.scope || 'ALL')}</td>
                                         <td class="px-3 py-2 text-slate-300">${window.Formatters.escapeHtml(entry.action || (status === 'approved' ? 'manual_approve' : status === 'rejected' ? 'manual_reject' : 'pending'))}</td>

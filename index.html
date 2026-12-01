@@ -154,7 +154,7 @@
                         <span class="badge badge-amber text-[10px]" id="dashApprovalBadge">Pending</span>
                     </div>
                     <p class="mt-3 text-lg font-black text-white" id="dashApprovalStatus">Belum disetujui</p>
-                    <p class="mt-1 text-[11px] text-slate-400" id="dashApprovalMeta">Semua Superadmin punya akses di semua departemen</p>
+                    <p class="mt-1 text-[11px] text-slate-400" id="dashApprovalMeta">Approval periode hanya oleh akun BOD (Boards of Director)</p>
                     <div class="approval-actions mt-3 flex gap-2">
                         <button id="dashApprovalAction" type="button" class="btn btn-primary flex-1 text-[9px] px-2 py-2 hidden">✅ Approve</button>
                         <button id="dashRejectApprovalAction" type="button" class="btn btn-danger flex-1 text-[9px] px-2 py-2 hidden">❌ Reject</button>
@@ -438,11 +438,11 @@
     <!-- Scripts: Load order matters (config → formatters → core → modules → layout → page) -->
     <script src="js/config.js?v=20261126-lourdes"></script>
     <script src="js/utils/formatters.js?v=20261101-final-complete-approval"></script>
-    <script src="js/core.js?v=20261201-cache"></script>
-    <script src="js/modules/upload.js?v=20261201-cache"></script>
+    <script src="js/core.js?v=20261201-approval"></script>
+    <script src="js/modules/upload.js?v=20261201-approval"></script>
     <script src="js/layout.js?v=20261201-skeleton"></script>
-    <script src="js/modules/ai-settings.js?v=20261126-lourdes"></script>
-    <script src="js/modules/dashboard.js?v=20261201-cache"></script>
+    <script src="js/modules/ai-settings.js?v=20261201-approval"></script>
+    <script src="js/modules/dashboard.js?v=20261201-approval"></script>
     <script src="js/modules/rekonsil.js?v=20261201-cache"></script>
     <script src="js/modules/budget.js?v=20261201-cache"></script>
     <script>

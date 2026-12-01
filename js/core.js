@@ -364,9 +364,11 @@ window.SmartBaraCore = (function() {
             accessProfile = { userId: null, level: null, department: '' };
             return null;
         }
-        const [{ data: level, error: levelError }, { data: member }] = await Promise.all([
+        const [{ data: level, error: levelError }, { data: member }, { data: profile }] = await Promise.all([
             supabaseClient.rpc('access_level'),
-            supabaseClient.from('members').select('department').eq('user_id', userId).maybeSingle()
+            supabaseClient.from('members').select('department').eq('user_id', userId).maybeSingle(),
+            // Departemen resmi akun (public.profiles -> departments.code), dipakai untuk approver BOD.
+            supabaseClient.schema('public').from('profiles').select('department:departments(code)').eq('id', userId).maybeSingle()
         ]);
         if (levelError) {
             console.warn('Gagal memuat hak akses Smart BARA:', levelError);
@@ -376,7 +378,8 @@ window.SmartBaraCore = (function() {
         accessProfile = {
             userId,
             level: ['superadmin', 'spv', 'tim', 'viewer'].includes(level) ? level : null,
-            department: String(member?.department || '').trim()
+            department: String(member?.department || '').trim(),
+            profileDepartmentCode: String(profile?.department?.code || '').trim().toUpperCase()
         };
         return accessProfile.level;
     }
@@ -459,155 +462,145 @@ window.SmartBaraCore = (function() {
         return Boolean(user && getAccessLevel(user) === 'superadmin');
     }
 
-    function getApprovalState(periodName = activePeriod) {
-        try {
-            const raw = localStorage.getItem(`smartbara_approval_state_${periodName}`);
-            return raw ? JSON.parse(raw) : { status: 'pending', scope: 'ALL', approver: '', approved_at: '', approval_level: 'superadmin' };
-        } catch (error) {
-            return { status: 'pending', scope: 'ALL', approver: '', approved_at: '', approval_level: 'superadmin' };
-        }
+    // Approver periode (card Approval Dashboard) = akun department BOD (Boards of Director).
+    // Superadmin non-BOD tidak boleh approve / reject / membatalkan keputusan.
+    const APPROVER_DEPARTMENT_CODE = 'BOD';
+    function isBodApprover(user = currentUser) {
+        return Boolean(user && user.id && user.id === accessProfile.userId
+            && accessProfile.profileDepartmentCode === APPROVER_DEPARTMENT_CODE);
     }
 
-    function setApprovalState(periodName = activePeriod, nextState = {}) {
-        const currentState = getApprovalState(periodName);
-        const normalizedStatus = String(nextState.status || currentState.status || 'pending').toLowerCase();
-        const finalState = {
-            ...currentState,
-            ...nextState,
-            scope: 'ALL',
-            approval_level: 'superadmin',
-            status: normalizedStatus === 'approved' ? 'approved' : normalizedStatus === 'rejected' ? 'rejected' : 'pending',
-            approved_by: nextState.approved_by || currentState.approved_by || '',
-            approved_at: nextState.approved_at || currentState.approved_at || '',
-            updated_at: new Date().toISOString()
+    // ===== Approval BOD = Approval Budget 2027 (GMI + GIS) =====
+    // Satu-satunya sumber: tabel budget.budget_approval di server Budget (endpoint /budget/api/bara/approval/*,
+    // diverifikasi dengan access token Supabase). Tidak ada lagi status approval di localStorage
+    // (dulu per browser, sehingga tiap user melihat status berbeda). Approve mengunci data Budget GMI+GIS
+    // dengan password master; reject tidak mengunci; batalkan approval butuh password master.
+    const APPROVAL_LABEL = 'Budget 2027 GMI + GIS';
+    const EMPTY_APPROVAL_STATE = { status: 'pending', scope: 'GMI+GIS', approved_by: '', approved_at: '', note: '', locked: false, can_approve: false, loaded: false, error: '' };
+    let budgetApprovalState = { ...EMPTY_APPROVAL_STATE };
+    let budgetApprovalHistory = [];
+    let budgetApprovalInFlight = null;
+
+    // Sisa status approval lama (localStorage per browser) dibuang agar tidak menyesatkan.
+    try {
+        Object.keys(localStorage)
+            .filter(key => key.startsWith('smartbara_approval_state_') || key === 'smartbara_approval_history')
+            .forEach(key => localStorage.removeItem(key));
+    } catch (error) { /* storage tidak tersedia */ }
+
+    function mapApprovalLog(log) {
+        const statusByAction = { approve: 'approved', reject: 'rejected', revoke: 'pending' };
+        return (Array.isArray(log) ? log : [])
+            .filter(entry => statusByAction[entry.action])
+            .map(entry => ({
+                id: String(entry.id),
+                period_name: '',
+                label: APPROVAL_LABEL,
+                status: statusByAction[entry.action],
+                approver: entry.user_name || '',
+                approved_by: entry.user_name || '',
+                approved_at: entry.created_at || '',
+                action: entry.action === 'revoke' ? (entry.detail || 'batalkan keputusan') : entry.action,
+                note: entry.action === 'revoke' ? '' : (entry.detail || ''),
+                department_scope: 'GMI+GIS',
+                departments: ['GMI', 'GIS'],
+                scope: 'GMI+GIS'
+            }));
+    }
+
+    function applyApprovalResponse(body) {
+        budgetApprovalState = {
+            ...EMPTY_APPROVAL_STATE,
+            status: ['approved', 'rejected'].includes(body?.status) ? body.status : 'pending',
+            approved_by: body?.decided_by_name || '',
+            approved_at: body?.decided_at || '',
+            note: body?.note || '',
+            locked: Boolean(body?.locked),
+            can_approve: Boolean(body?.can_approve),
+            loaded: true
         };
+        if (Array.isArray(body?.log)) budgetApprovalHistory = mapApprovalLog(body.log);
+        dispatchCoreEvent('approval_change', { approval: getApprovalState() });
+    }
 
-        localStorage.setItem(`smartbara_approval_state_${periodName}`, JSON.stringify(finalState));
+    async function callBudgetApproval(action, payload = {}) {
+        if (!supabaseClient || !currentUser) throw new Error('Belum login.');
+        const { data } = await supabaseClient.auth.getSession();
+        const token = data?.session?.access_token;
+        if (!token) throw new Error('Sesi login tidak ditemukan. Silakan login ulang.');
+        const res = await fetch(`/budget/api/bara/approval/${action}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...payload, access_token: token })
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || `Server approval tidak tersedia (${res.status}).`);
+        applyApprovalResponse(body);
+        return getApprovalState();
+    }
 
-        if (['approved', 'rejected'].includes(finalState.status)) {
-            try {
-                const historyKey = 'smartbara_approval_history';
-                const currentHistory = JSON.parse(localStorage.getItem(historyKey) || '[]');
-                const entry = {
-                    id: `${periodName}-${finalState.approved_by || 'superadmin'}-${Date.now()}`,
-                    period_name: periodName,
-                    department_scope: 'ALL',
-                    approval_level: 'superadmin',
-                    status: finalState.status,
-                    approver: finalState.approved_by || currentUser?.email || 'superadmin',
-                    approved_by: finalState.approved_by || currentUser?.email || 'superadmin',
-                    approved_at: finalState.approved_at || new Date().toISOString(),
-                    action: nextState.action || (finalState.status === 'approved' ? 'manual_approve' : 'manual_reject'),
-                    departments: Array.isArray(nextState.departments) ? nextState.departments : ['ALL'],
-                    scope: 'ALL',
-                    updated_at: new Date().toISOString()
-                };
-                const nextHistory = [entry, ...Array.isArray(currentHistory) ? currentHistory : []].slice(0, 100);
-                localStorage.setItem(historyKey, JSON.stringify(nextHistory));
-            } catch (error) {
-                console.warn('Approval history save error:', error);
-            }
-        }
+    async function loadBudgetApproval() {
+        if (!supabaseClient || !currentUser) return getApprovalState(); // dimuat lagi saat auth_change
+        if (budgetApprovalInFlight) return budgetApprovalInFlight;
+        budgetApprovalInFlight = callBudgetApproval('status')
+            .catch(error => {
+                console.warn('Gagal memuat status approval Budget:', error);
+                budgetApprovalState = { ...budgetApprovalState, error: error.message || 'Gagal memuat status approval.' };
+                dispatchCoreEvent('approval_change', { approval: getApprovalState() });
+                return getApprovalState();
+            })
+            .finally(() => { budgetApprovalInFlight = null; });
+        return budgetApprovalInFlight;
+    }
 
-        return finalState;
+    // Parameter periode diabaikan: approval berlaku untuk Budget 2027 GMI + GIS, bukan per periode BARA.
+    function getApprovalState() {
+        return { ...budgetApprovalState, label: APPROVAL_LABEL };
     }
 
     function getApprovalHistory(limit = 10) {
-        try {
-            const history = JSON.parse(localStorage.getItem('smartbara_approval_history') || '[]');
-            return Array.isArray(history) ? history.slice(0, limit) : [];
-        } catch (error) {
-            return [];
-        }
+        return budgetApprovalHistory.slice(0, limit);
     }
 
-    function requireApprovalDecision(periodName = activePeriod, context = {}) {
+    // Upload yang diterapkan Superadmin hanya dicatat sebagai "diterapkan"; TIDAK mengubah status approval.
+    function recordUploadApplied(periodName = activePeriod, context = {}) {
         if (!canApproveAllDepartments()) {
-            throw new Error('Hanya akun Superadmin yang dapat menyetujui perubahan data. Semua Superadmin dapat approve semua departemen.');
+            throw new Error('Hanya akun Superadmin yang dapat menerapkan upload.');
         }
-        const approver = currentUser?.email || 'superadmin';
-        const state = setApprovalState(periodName, {
-            status: 'approved',
-            scope: 'ALL',
-            approver,
-            approved_by: approver,
-            approved_at: new Date().toISOString(),
-            department_scope: 'ALL',
-            approval_level: 'superadmin',
-            ...context
-        });
-        return state;
-    }
-
-    function rejectApprovalDecision(periodName = activePeriod, context = {}) {
-        if (!canApproveAllDepartments()) {
-            throw new Error('Hanya akun Superadmin yang dapat menolak perubahan data. Semua Superadmin dapat menolak semua departemen.');
-        }
-        const approver = currentUser?.email || 'superadmin';
-        const state = setApprovalState(periodName, {
-            status: 'rejected',
-            scope: 'ALL',
-            approver,
-            approved_by: approver,
-            approved_at: new Date().toISOString(),
-            department_scope: 'ALL',
-            approval_level: 'superadmin',
-            ...context
-        });
-        return state;
-    }
-
-    // Membatalkan keputusan approval/reject periode: hanya akun yang membuat keputusan itu.
-    function canCancelApprovalDecision(periodName = activePeriod, user = currentUser) {
-        const state = getApprovalState(periodName);
-        const status = String(state.status || '').toLowerCase();
-        const decidedBy = String(state.approved_by || '').trim().toLowerCase();
-        const email = String(user?.email || '').trim().toLowerCase();
-        return Boolean(email && decidedBy && email === decidedBy && ['approved', 'rejected'].includes(status));
-    }
-
-    function cancelApprovalDecision(periodName = activePeriod, context = {}) {
-        if (!canCancelApprovalDecision(periodName)) {
-            throw new Error('Hanya akun yang membuat keputusan approval ini yang dapat membatalkannya.');
-        }
-        const previous = getApprovalState(periodName);
-        const now = new Date().toISOString();
-        const nextState = {
-            ...previous,
-            status: 'pending',
-            approver: '',
-            approved_by: '',
-            approved_at: '',
-            scope: 'ALL',
-            approval_level: 'superadmin',
-            updated_at: now
+        return {
+            ...context,
+            period_name: periodName,
+            status: 'applied',
+            applied_by: currentUser?.email || 'superadmin',
+            applied_at: new Date().toISOString()
         };
-        localStorage.setItem(`smartbara_approval_state_${periodName}`, JSON.stringify(nextState));
-        try {
-            const historyKey = 'smartbara_approval_history';
-            const currentHistory = JSON.parse(localStorage.getItem(historyKey) || '[]');
-            const canceller = currentUser?.email || '';
-            const entry = {
-                id: `${periodName}-${canceller}-${Date.now()}`,
-                period_name: periodName,
-                department_scope: 'ALL',
-                approval_level: 'superadmin',
-                status: 'pending',
-                approver: canceller,
-                approved_by: canceller,
-                approved_at: now,
-                action: context.action || (previous.status === 'rejected' ? 'cancel_reject' : 'cancel_approval'),
-                previous_status: previous.status,
-                departments: Array.isArray(context.departments) ? context.departments : ['ALL'],
-                scope: 'ALL',
-                updated_at: now
-            };
-            const nextHistory = [entry, ...Array.isArray(currentHistory) ? currentHistory : []].slice(0, 100);
-            localStorage.setItem(historyKey, JSON.stringify(nextHistory));
-        } catch (error) {
-            console.warn('Approval history save error:', error);
-        }
-        return nextState;
+    }
+
+    function canDecideApproval() {
+        // Server tetap memeriksa ulang departemen BOD; ini hanya untuk menampilkan tombol.
+        return Boolean(isBodApprover() || budgetApprovalState.can_approve);
+    }
+
+    // { password, password_confirm, note }
+    async function approveBudget(input = {}) {
+        if (!canDecideApproval()) throw new Error('Hanya akun departemen Boards of Director (BOD) yang dapat menyetujui Budget.');
+        return callBudgetApproval('approve', input);
+    }
+
+    // { note } (wajib)
+    async function rejectBudget(input = {}) {
+        if (!canDecideApproval()) throw new Error('Hanya akun departemen Boards of Director (BOD) yang dapat menolak Budget.');
+        return callBudgetApproval('reject', input);
+    }
+
+    function canCancelApprovalDecision() {
+        return canDecideApproval() && ['approved', 'rejected'].includes(budgetApprovalState.status);
+    }
+
+    // { password } wajib bila status approved (membuka kunci), { note } opsional.
+    async function cancelApprovalDecision(input = {}) {
+        if (!canCancelApprovalDecision()) throw new Error('Hanya akun BOD yang dapat membatalkan keputusan approval.');
+        return callBudgetApproval('revoke', input);
     }
 
     function requireAccess(permission) {
@@ -2288,10 +2281,13 @@ window.SmartBaraCore = (function() {
         canManageSettings,
         canApproveAllDepartments,
         getApprovalState,
-        setApprovalState,
         getApprovalHistory,
-        requireApprovalDecision,
-        rejectApprovalDecision,
+        loadBudgetApproval,
+        approveBudget,
+        rejectBudget,
+        canDecideApproval,
+        recordUploadApplied,
+        isBodApprover,
         canCancelApprovalDecision,
         cancelApprovalDecision,
         getActivePeriod: () => activePeriod,

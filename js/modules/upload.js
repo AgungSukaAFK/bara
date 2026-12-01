@@ -1403,7 +1403,7 @@ window.SmartBaraUpload = (function() {
                 budgetReferenceNeedsCloudMigration = false;
             }
 
-            const approvalRecord = SmartBaraCore.requireApprovalDecision(targetPeriod, {
+            const approvalRecord = SmartBaraCore.recordUploadApplied(targetPeriod, {
                 action: 'budget_upload',
                 department_scope: 'ALL',
                 total_rows: preview.rows.length,
@@ -1500,8 +1500,8 @@ window.SmartBaraUpload = (function() {
                 console.warn('Gagal menyegarkan cache budget:', cacheError);
             }
 
-            const approvalSummary = approvalRecord && approvalRecord.status === 'approved'
-                ? ` | Disetujui oleh ${approvalRecord.approved_by} (${approvalRecord.approved_at})`
+            const approvalSummary = approvalRecord && approvalRecord.status === 'applied'
+                ? ` | Diterapkan oleh ${approvalRecord.applied_by} (${approvalRecord.applied_at})`
                 : '';
 
             closeModal();
@@ -1589,7 +1589,7 @@ window.SmartBaraUpload = (function() {
             if (statusText) statusText.textContent = 'Memuat data periode terbaru sebelum menyimpan...';
             await SmartBaraCore.loadPeriodStore(targetPeriod, true, { showOverlay: false, throwOnError: true });
 
-            const approvalRecord = SmartBaraCore.requireApprovalDecision(targetPeriod, {
+            const approvalRecord = SmartBaraCore.recordUploadApplied(targetPeriod, {
                 action: mode === 'overwrite' ? 'overwrite' : 'update',
                 department_scope: 'ALL',
                 total_rows: totalRows,
@@ -1626,8 +1626,8 @@ window.SmartBaraUpload = (function() {
 
             if (statusText) statusText.textContent = 'Selesai! Menyinkronkan ke Supabase Cloud...';
 
-            const approvalSummary = approvalRecord && approvalRecord.status === 'approved'
-                ? ` | Disetujui oleh ${approvalRecord.approved_by} (${approvalRecord.approved_at})`
+            const approvalSummary = approvalRecord && approvalRecord.status === 'applied'
+                ? ` | Diterapkan oleh ${approvalRecord.applied_by} (${approvalRecord.applied_at})`
                 : '';
 
             closeModal();

@@ -1480,7 +1480,7 @@ function isBudgetDataMutation(url, method) {
   if (!url.startsWith("/api/")) return false;
   const m = String(method || "GET").toUpperCase();
   if (m === "GET" || m === "HEAD" || m === "OPTIONS") return false;
-  if (url.startsWith("/api/auth/") || url.startsWith("/api/approval/") || url === "/api/bara/dept-totals") return false;
+  if (url.startsWith("/api/auth/") || url.startsWith("/api/approval/") || url.startsWith("/api/bara/")) return false;
   return !APPROVAL_READONLY_POSTS.has(url);
 }
 
@@ -1605,104 +1605,132 @@ async function denyIfApprovalLocked(req, res, url) {
   return false;
 }
 
-// Endpoint /api/approval/*. true = sudah dibalas.
+// --- Keputusan approval (dipakai endpoint token Smart BARA /api/bara/approval/*) ---
+// Status: pending | approved (is_locked, password master) | rejected (tidak mengunci).
+// approved_by* / approved_at = pembuat & waktu keputusan terakhir (juga untuk reject).
+function approvalStatusOf(approval) {
+  if (!approval) return "pending";
+  if (approval.is_locked) return "approved";
+  return approval.status === "rejected" ? "rejected" : "pending";
+}
+
+function approvalPublicState(approval, canApprove) {
+  const status = approvalStatusOf(approval);
+  const decided = status !== "pending";
+  return {
+    status: status,
+    locked: status === "approved",
+    decided_by_name: decided ? (approval.approved_by_name || "") : "",
+    decided_at: decided ? (approval.approved_at || "") : "",
+    note: decided ? (approval.note || "") : "",
+    // Nama lama dipakai banner aplikasi Budget.
+    approved_by_name: status === "approved" ? (approval.approved_by_name || "") : "",
+    approved_at: status === "approved" ? (approval.approved_at || "") : "",
+    can_approve: !!canApprove
+  };
+}
+
+// user: { id, full_name, email, department_code }. Hasil: { status, body }.
+async function decideApproval(action, user, d) {
+  if (!user || user.department_code !== APPROVER_DEPARTMENT_CODE) {
+    return { status: 403, body: { error: "Hanya akun departemen Boards of Director (BOD) yang dapat memutuskan approval Budget." } };
+  }
+  const blockedUntil = getApprovalBlock(user.id);
+  if (blockedUntil) return { status: 429, body: { error: approvalBlockedMessage(blockedUntil) } };
+
+  const approval = await db.loadApproval();
+  const current = approvalStatusOf(approval);
+  const name = approvalUserName(user);
+  const note = String(d.note || "").trim().slice(0, 500);
+  const password = String(d.password || "");
+  const now = new Date().toISOString();
+  const log = function (act, detail) {
+    return db.addApprovalLog({ action: act, user_id: user.id, user_name: name, company_code: "GMI+GIS", detail: detail || null });
+  };
+
+  if (action === "approve") {
+    if (current === "approved") return { status: 409, body: { error: "Budget sudah disetujui dan terkunci." } };
+    if (password.length < APPROVAL_MIN_PASSWORD) return { status: 400, body: { error: "Password master minimal " + APPROVAL_MIN_PASSWORD + " karakter." } };
+    if (password !== String(d.password_confirm || "")) return { status: 400, body: { error: "Konfirmasi password master tidak sama." } };
+    await db.saveApproval({ status: "approved", is_locked: true, approved_by: user.id, approved_by_name: name, approved_at: now, password_hash: hashAdminPassword(password), note: note || null });
+    await log("approve", note);
+    console.log("[APPROVAL] Budget GMI+GIS disetujui & dikunci oleh " + name);
+  } else if (action === "reject") {
+    if (current !== "pending") return { status: 409, body: { error: current === "approved" ? "Budget sudah disetujui. Batalkan approval dulu (butuh password master)." : "Budget sudah ditolak." } };
+    if (!note) return { status: 400, body: { error: "Alasan penolakan wajib diisi." } };
+    await db.saveApproval({ status: "rejected", is_locked: false, approved_by: user.id, approved_by_name: name, approved_at: now, password_hash: null, note: note });
+    await log("reject", note);
+    console.log("[APPROVAL] Budget GMI+GIS ditolak oleh " + name);
+  } else if (action === "revoke") {
+    if (current === "pending") return { status: 409, body: { error: "Belum ada keputusan approval untuk dibatalkan." } };
+    if (current === "approved") {
+      // Membuka kunci wajib password master (hanya diketahui BOD yang menyetujui).
+      if (!password || !verifyAdminPassword(password, approval.password_hash)) {
+        const f = recordApprovalFailure(user.id);
+        await log("wrong_password", "batalkan approval").catch(function () {});
+        const blocked = f.blocked_until && f.blocked_until > Date.now();
+        return { status: 403, body: { error: blocked ? approvalBlockedMessage(f.blocked_until) : "Password master salah." } };
+      }
+      approvalFailures.delete(user.id);
+    }
+    await db.saveApproval({ status: "pending", is_locked: false, password_hash: null, note: null });
+    await log("revoke", (current === "approved" ? "Batalkan approval" : "Batalkan penolakan") + (note ? ": " + note : ""));
+    console.log("[APPROVAL] keputusan Budget GMI+GIS (" + current + ") dibatalkan oleh " + name);
+  } else {
+    return { status: 404, body: { error: "Aksi approval tidak dikenal." } };
+  }
+  return { status: 200, body: Object.assign({ ok: true }, approvalPublicState(await db.loadApproval(), true)) };
+}
+
+// Endpoint /api/approval/* (sesi cookie aplikasi Budget): hanya status & riwayat.
+// Keputusan approve/reject/batal dibuat dari card Approval Dashboard Smart BARA. true = sudah dibalas.
 async function handleApprovalApi(req, res, url) {
   if (!url.startsWith("/api/approval/")) return false;
   const user = req.user;
 
   if (url === "/api/approval/status" && req.method === "GET") {
-    const approval = await db.loadApproval();
-    sendJson(res, 200, {
-      locked: !!(approval && approval.is_locked),
-      approved_by_name: (approval && approval.is_locked && approval.approved_by_name) || "",
-      approved_at: (approval && approval.is_locked && approval.approved_at) || "",
-      note: (approval && approval.is_locked && approval.note) || "",
-      can_approve: await isApproverUser(user)
-    });
+    sendJson(res, 200, approvalPublicState(await db.loadApproval(), await isApproverUser(user)));
     return true;
   }
 
   if (url === "/api/approval/log" && req.method === "GET") {
-    if (!(await isApproverUser(user)) && user.role !== "admin") {
-      sendJson(res, 403, { error: "Riwayat approval hanya untuk BOD dan Admin." });
-      return true;
-    }
     sendJson(res, 200, { log: await db.listApprovalLog(200) });
     return true;
   }
 
-  if ((url === "/api/approval/approve" || url === "/api/approval/revoke") && req.method === "POST") {
-    if (!isSameOriginRequest(req)) {
-      req.resume();
-      sendJson(res, 403, { error: "Permintaan ditolak (origin tidak sah)." });
-      return true;
-    }
-    let d;
-    try { d = await readJsonBody(req); } catch (_) { sendJson(res, 413, { error: "Permintaan terlalu besar." }); return true; }
-    if (!(await isApproverUser(user))) {
-      sendJson(res, 403, { error: "Hanya akun departemen Boards of Director (BOD) yang dapat melakukan approval Budget." });
-      return true;
-    }
-    const blockedUntil = getApprovalBlock(user.id);
-    if (blockedUntil) {
-      sendJson(res, 429, { error: approvalBlockedMessage(blockedUntil) });
-      return true;
-    }
-    const approval = await db.loadApproval();
-    const password = String(d.password || "");
-
-    if (url === "/api/approval/approve") {
-      if (approval && approval.is_locked) {
-        sendJson(res, 409, { error: "Budget sudah disetujui dan terkunci." });
-        return true;
-      }
-      if (password.length < APPROVAL_MIN_PASSWORD) {
-        sendJson(res, 400, { error: "Password master minimal " + APPROVAL_MIN_PASSWORD + " karakter." });
-        return true;
-      }
-      if (password !== String(d.password_confirm || "")) {
-        sendJson(res, 400, { error: "Konfirmasi password master tidak sama." });
-        return true;
-      }
-      const now = new Date().toISOString();
-      const note = String(d.note || "").trim().slice(0, 500);
-      await db.saveApproval({
-        is_locked: true,
-        approved_by: user.id,
-        approved_by_name: approvalUserName(user),
-        approved_at: now,
-        password_hash: hashAdminPassword(password),
-        note: note || null
-      });
-      await db.addApprovalLog({ action: "approve", user_id: user.id, user_name: approvalUserName(user), company_code: "GMI+GIS", detail: note || null });
-      console.log("[APPROVAL] Budget GMI+GIS disetujui & dikunci oleh " + approvalUserName(user));
-      sendJson(res, 200, { ok: true, locked: true, approved_by_name: approvalUserName(user), approved_at: now, note: note });
-      return true;
-    }
-
-    // revoke: buka kunci, wajib password master yang dibuat saat approve.
-    if (!approval || !approval.is_locked) {
-      sendJson(res, 409, { error: "Budget belum disetujui / tidak terkunci." });
-      return true;
-    }
-    if (!password || !verifyAdminPassword(password, approval.password_hash)) {
-      const f = recordApprovalFailure(user.id);
-      await db.addApprovalLog({ action: "wrong_password", user_id: user.id, user_name: approvalUserName(user), company_code: "GMI+GIS", detail: "POST /api/approval/revoke" }).catch(function () {});
-      const blocked = f.blocked_until && f.blocked_until > Date.now();
-      sendJson(res, 403, { error: blocked ? approvalBlockedMessage(f.blocked_until) : "Password master salah." });
-      return true;
-    }
-    approvalFailures.delete(user.id);
-    await db.saveApproval({ is_locked: false, password_hash: null });
-    await db.addApprovalLog({ action: "revoke", user_id: user.id, user_name: approvalUserName(user), company_code: "GMI+GIS", detail: String(d.note || "").trim().slice(0, 500) || null });
-    console.log("[APPROVAL] approval Budget GMI+GIS dicabut oleh " + approvalUserName(user));
-    sendJson(res, 200, { ok: true, locked: false });
-    return true;
-  }
-
   req.resume();
-  sendJson(res, 404, { error: "Endpoint approval tidak dikenal." });
+  sendJson(res, 410, { error: "Approval Budget sekarang diputuskan dari card Approval di Dashboard Smart BARA." });
   return true;
+}
+
+// POST /api/bara/approval/{status|approve|reject|revoke} dengan access token Smart BARA (tanpa sesi Budget).
+// status: semua staf aktif; keputusan: hanya akun department BOD.
+function handleBaraApproval(req, res, rawUrl) {
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  res.setHeader("Cache-Control", "no-store");
+  const action = rawUrl.slice("/api/bara/approval/".length);
+  if (!isSameOriginRequest(req)) { req.resume(); sendJson(res, 403, { error: "Permintaan ditolak (origin tidak sah)." }); return Promise.resolve(); }
+  return (async function () {
+    let d;
+    try { d = await readJsonBody(req); } catch (_) { if (!res.writableEnded) sendJson(res, 413, { error: "Permintaan terlalu besar." }); return; }
+    try {
+      const auth = await db.verifyStaffToken(d.access_token);
+      if (!auth.ok) return sendJson(res, auth.status || 401, { error: auth.error });
+      const user = auth.user;
+      const isBod = user.department_code === APPROVER_DEPARTMENT_CODE;
+      if (action === "status") {
+        return sendJson(res, 200, Object.assign(approvalPublicState(await db.loadApproval(), isBod), { log: await db.listApprovalLog(50) }));
+      }
+      const result = await decideApproval(action, user, d);
+      if (result.status === 200) result.body.log = await db.listApprovalLog(50);
+      return sendJson(res, result.status, result.body);
+    } catch (e) {
+      console.error("[bara approval]", e && e.stack || e);
+      if (!res.writableEnded) sendJson(res, 500, { error: "Gagal memproses approval Budget." });
+    }
+  })();
 }
 
 const MONTH_KEYS = ["jan","feb","mar","apr","mei","jun","jul","ags","sep","okt","nov","des"];
@@ -10660,6 +10688,7 @@ function handleBaraDeptTotals(req, res) {
 async function handleRequest(req, res) {
   const rawUrl = String(req.url || "").split("?")[0];
   if (rawUrl === "/api/bara/dept-totals" && req.method === "POST") return handleBaraDeptTotals(req, res);
+  if (rawUrl.startsWith("/api/bara/approval/") && req.method === "POST") return handleBaraApproval(req, res, rawUrl);
   const needsCompanyState = rawUrl.startsWith("/api/") && rawUrl !== "/api/health" && !rawUrl.startsWith("/api/auth/");
   const user = needsCompanyState ? getSessionUser(req) : null;
   if (!user) return handleRequestInner(req, res); // tanpa sesi: inner membalas 401 / statis / login
