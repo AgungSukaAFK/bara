@@ -79,10 +79,14 @@ async function serveStatic(req, res, pathname) {
     const info = await stat(filePath);
     if (!info.isFile()) throw new Error('not a file');
     const ext = path.extname(filePath).toLowerCase();
+    // Semua file statis (HTML, JS, CSS, gambar) wajib divalidasi ulang ke server setiap dibuka.
+    // File yang tidak berubah dijawab 304 (tanpa body) lewat ETag, jadi tetap ringan; file yang
+    // berubah setelah deploy langsung terpakai tanpa bergantung pada ?v= manual di HTML.
+    const etag = `W/"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
+    const cacheHeaders = { 'Cache-Control': 'no-cache', ETag: etag, 'Last-Modified': info.mtime.toUTCString() };
+    if (req.headers['if-none-match'] === etag) return send(res, 304, undefined, cacheHeaders);
     const body = req.method === 'HEAD' ? undefined : await readFile(filePath);
-    // HTML selalu dicek ulang; aset js/css memakai ?v= di HTML untuk cache busting.
-    const cache = ext === '.html' ? 'no-cache' : 'public, max-age=300';
-    send(res, 200, body, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream', 'Cache-Control': cache });
+    send(res, 200, body, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream', ...cacheHeaders });
   } catch {
     send(res, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
   }

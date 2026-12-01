@@ -441,6 +441,48 @@ function createSupabaseRestClient(baseUrl, serviceKey, schema) {
         method: "DELETE",
         headers: { Prefer: "return=minimal" }
       });
+    },
+
+    // --- Approval BOD: satu baris global (GMI + GIS), sengaja tanpa company_code ---
+    async loadApproval() {
+      const rows = await supaFetch("/budget_approval?id=eq.1&select=is_locked,approved_by,approved_by_name,approved_at,password_hash,note,updated_at", { method: "GET" });
+      return Array.isArray(rows) && rows[0] ? rows[0] : null;
+    },
+
+    async saveApproval(row) {
+      await supaFetch("/budget_approval?on_conflict=id", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify([Object.assign({ id: 1, updated_at: new Date().toISOString() }, row)])
+      });
+    },
+
+    async addApprovalLog(entry) {
+      await supaFetch("/budget_approval_log", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify([{
+          action: entry.action,
+          user_id: entry.user_id || null,
+          user_name: entry.user_name || null,
+          company_code: entry.company_code || null,
+          detail: entry.detail || null
+        }])
+      });
+    },
+
+    // Kode departemen terkini dari public.profiles (dipakai cek approver BOD; tidak bergantung isi token sesi).
+    async getProfileDepartmentCode(userId) {
+      if (!userId) return "";
+      const rows = await supaFetchPublic("/profiles?id=eq." + encodeURIComponent(userId) + "&is_active=eq.true&select=department:departments(code)");
+      const p = Array.isArray(rows) && rows[0];
+      return String((p && p.department && p.department.code) || "").trim().toUpperCase();
+    },
+
+    async listApprovalLog(limit) {
+      const n = Math.max(1, Math.min(500, Number(limit) || 100));
+      const rows = await supaFetch("/budget_approval_log?select=id,created_at,action,user_name,company_code,detail&order=created_at.desc&limit=" + n, { method: "GET" });
+      return Array.isArray(rows) ? rows : [];
     }
   };
 }

@@ -210,7 +210,6 @@ window.SmartBaraUpload = (function() {
         const period = SmartBaraCore.getActivePeriod();
         const kind = getBudgetKind();
         const tableName = kind === 'site' ? 'smartbara_budget_site' : 'smartbara_budget';
-        const localKey = kind === 'site' ? `smartbara_budget_site_v2_${period}` : `smartbara_budget_v2_${period}`;
         const cacheKey = `${tableName}:${period}`;
         if (!force && budgetReferenceKey === cacheKey) return budgetReferenceRows;
 
@@ -223,16 +222,10 @@ window.SmartBaraUpload = (function() {
             if (!client) throw new Error('Koneksi cloud tidak tersedia.');
             const { data, error } = await client.from(tableName).select('*').eq('period_name', period);
             if (error) throw error;
+            // Cloud kosong = periode memang belum punya budget. Cache browser lama TIDAK dipakai lagi sebagai
+            // referensi: dulu baris cache ikut dikirim ulang ke cloud saat upload dan menghidupkan lagi
+            // budget yang sudah dihapus pengguna lain.
             budgetReferenceRows = Array.isArray(data) ? data : [];
-            if (!budgetReferenceRows.length) {
-                try {
-                    const cached = JSON.parse(localStorage.getItem(localKey) || '[]');
-                    if (Array.isArray(cached)) {
-                        budgetReferenceRows = cached;
-                        budgetReferenceNeedsCloudMigration = cached.length > 0;
-                    }
-                } catch(e) {}
-            }
             budgetReferenceKey = cacheKey;
             if (status) status.textContent = `${budgetReferenceRows.length} baris budget tersimpan`;
         } catch(error) {

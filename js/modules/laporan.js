@@ -62,10 +62,16 @@ window.LaporanModule = (function() {
             deptData = window.SmartBaraCore.isCombinedDepartments()
                 ? allDeptData
                 : Object.fromEntries(Object.entries(allDeptData).filter(([dept]) => normalizedSelection.has(String(dept).toUpperCase())));
-            if (!accountBudgetRes.error && Array.isArray(accountBudgetRes.data) && (accountBudgetRes.data.length || !accountBudgets.length)) accountBudgets = accountBudgetRes.data;
-            if (!projectBudgetRes.error && Array.isArray(projectBudgetRes.data) && (projectBudgetRes.data.length || !projectBudgets.length)) projectBudgets = projectBudgetRes.data;
-            localStorage.setItem(`smartbara_budget_v2_${period}`, JSON.stringify(accountBudgets));
-            localStorage.setItem(`smartbara_budget_site_v2_${period}`, JSON.stringify(projectBudgets));
+            // Hasil cloud yang berhasil selalu dipakai, termasuk kosong (budget dihapus di cloud tidak
+            // boleh muncul lagi dari cache browser lama). Cache hanya ditimpa dengan data cloud.
+            if (!accountBudgetRes.error && Array.isArray(accountBudgetRes.data)) {
+                accountBudgets = accountBudgetRes.data;
+                localStorage.setItem(`smartbara_budget_v2_${period}`, JSON.stringify(accountBudgets));
+            }
+            if (!projectBudgetRes.error && Array.isArray(projectBudgetRes.data)) {
+                projectBudgets = projectBudgetRes.data;
+                localStorage.setItem(`smartbara_budget_site_v2_${period}`, JSON.stringify(projectBudgets));
+            }
 
             if (viewMode === 'matriks') renderMatriks();
             else renderHierarchical();

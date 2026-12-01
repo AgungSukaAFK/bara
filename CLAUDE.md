@@ -15,6 +15,18 @@ App ini memakai Supabase Lourdes (db.lourdes.cloud). app_id / schema = `smartbar
 - Supabase Cloud GOA (cjspxjtbgrumfklhewkf) tidak dipakai lagi oleh app ini. `supabase/.temp` lokal ter-link ke project
   lain (ISO HARIZAL): jangan pakai `--linked`.
 
+## Cache browser vs data cloud (2026-12-01)
+- Cloud (Supabase) adalah sumber kebenaran. localStorage hanya untuk tampilan awal dan mode offline.
+  Bila query cloud **berhasil**, hasilnya dipakai apa adanya **termasuk kosong**, lalu cache ditimpa.
+  Jangan menulis pola `data.length ? data : cache`. Cache hanya dipakai bila query error.
+- Perubahan lokal yang belum terkirim ada di antrean `smartbara_pending_cloud_writes_v1`; modul mempertahankan
+  baris lokal hanya bila ada di `SmartBaraCore.getPendingCloudWrites()`.
+- Antrean menyimpan `baseUpdatedAt` (versi cloud saat diubah). Saat diputar ulang, job dibuang (user diberi tahu)
+  bila cloud sudah diubah orang lain, atau bila job lebih dari 3 hari. Jangan pernah memaksa menimpa.
+- `smartbara_store`: cache transaksi dicocokkan lewat versi ringan (`dept_name, updated_at`, disimpan di
+  `smartbara_storever_<periode>`), data penuh diunduh ulang hanya bila berbeda.
+- File statis (BARA & Budget) dikirim `Cache-Control: no-cache` + ETag (304 bila sama); `?v=` di HTML tidak wajib lagi.
+
 ## Aplikasi Budget 2027 di /budget/ (2026-11-27)
 - Kode Budget ada di `budget/` (dipindah dari repo `~/project/AB` 2026-11-30 dengan riwayat git; repo AB pensiun,
   semua pengembangan Budget di sini). `server.mjs` memanggil handler `budget/server.js` langsung (proses yang sama,

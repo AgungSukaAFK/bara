@@ -82,10 +82,29 @@ window.BudgetModule = (function() {
             const cachedItems = JSON.parse(localStorage.getItem(storageKey) || '[]').map(normalizeBudgetItem);
             const cloudIds = new Set(cloudItems.map(item => String(item.id || '')));
             const cloudIdentities = new Set(cloudItems.map(item => `${String(item.dept || '').trim().toUpperCase()}:${String(item.nama || '').trim().toLocaleLowerCase('id-ID')}`));
-            const localOnlyItems = cachedItems.filter(item => {
+            const allLocalOnlyItems = cachedItems.filter(item => {
                 const identity = `${String(item.dept || '').trim().toUpperCase()}:${String(item.nama || '').trim().toLocaleLowerCase('id-ID')}`;
                 return !cloudIds.has(String(item.id || '')) && !cloudIdentities.has(identity);
             });
+
+            // Perubahan browser ini yang masih di antrean sinkron tetap ditampilkan; baris cache lain
+            // yang tidak ada di cloud adalah sisa data lama (mis. sudah dihapus user lain) dan tidak ditampilkan.
+            const pendingIds = new Set();
+            const pendingDeleteIds = new Set();
+            window.SmartBaraCore.getPendingCloudWrites().filter(job => job.tableName === tableName).forEach(job => {
+                if (job.periodName === period && job.filters?.id !== undefined) {
+                    (job.type === 'row-delete' ? pendingDeleteIds : pendingIds).add(String(job.filters.id));
+                }
+                if (Array.isArray(job.rows)) {
+                    job.rows.forEach(row => { if (row?.period_name === period && row.id != null) pendingIds.add(String(row.id)); });
+                }
+            });
+            const cachedById = new Map(cachedItems.map(item => [String(item.id || ''), item]));
+            const visibleCloudItems = cloudItems
+                .filter(item => !pendingDeleteIds.has(String(item.id || '')))
+                .map(item => (pendingIds.has(String(item.id || '')) && cachedById.get(String(item.id || ''))) || item);
+            const pendingLocalItems = allLocalOnlyItems.filter(item => pendingIds.has(String(item.id || '')));
+            const localOnlyItems = allLocalOnlyItems.filter(item => !pendingIds.has(String(item.id || '')));
 
             if (localOnlyItems.length && window.SmartBaraCore.canApproveAllDepartments() && !promptedCachePeriods.has(period)) {
                 promptedCachePeriods.add(period);
@@ -108,14 +127,14 @@ window.BudgetModule = (function() {
                     }));
                     try {
                         await window.SmartBaraCore.syncCloudUpsert(tableName, restoreRows, 'id', `budget-cache:${period}`, 'Pemulihan cache budget');
-                        items = [...cloudItems, ...restoreRows.map(normalizeBudgetItem)];
+                        items = [...visibleCloudItems, ...pendingLocalItems, ...restoreRows.map(normalizeBudgetItem)];
                         localStorage.setItem(storageKey, JSON.stringify(items));
                         setStatus(`${restoreRows.length} budget lokal berhasil disinkronkan ke cloud.`);
                     } catch (error) {
-                        items = [...cloudItems, ...localOnlyItems];
+                        items = [...visibleCloudItems, ...pendingLocalItems];
                         if (error.queuedForSync) {
                             const restoredByIdentity = new Map(restoreRows.map(row => [`${row.dept}:${row.nama.toLocaleLowerCase('id-ID')}`, normalizeBudgetItem(row)]));
-                            items = [...cloudItems, ...restoredByIdentity.values()];
+                            items = [...visibleCloudItems, ...pendingLocalItems, ...restoredByIdentity.values()];
                             localStorage.setItem(storageKey, JSON.stringify(items));
                             setStatus(`${restoreRows.length} budget lokal menunggu sinkronisasi cloud.`, true);
                         } else {
@@ -127,11 +146,15 @@ window.BudgetModule = (function() {
                 }
             }
 
-            items = [...cloudItems, ...localOnlyItems];
-            if (!localOnlyItems.length) localStorage.setItem(storageKey, JSON.stringify(items));
-            else setStatus(`${localOnlyItems.length} budget hanya ada di cache komputer ini; belum tersinkron cloud.`, true);
+            items = [...visibleCloudItems, ...pendingLocalItems];
+            // Cache lama hanya disimpan untuk Superadmin (masih bisa dipulihkan lewat dialog di atas);
+            // untuk user lain cache langsung diganti data cloud agar tidak tampil lagi.
+            const keepStaleCache = localOnlyItems.length && window.SmartBaraCore.canApproveAllDepartments();
+            if (!keepStaleCache) localStorage.setItem(storageKey, JSON.stringify(items));
             renderTable();
-            if (!localOnlyItems.length) setStatus(`${items.length} item anggaran siap dari cloud.`);
+            if (keepStaleCache) setStatus(`${items.length} item anggaran dari cloud. ${localOnlyItems.length} baris lama hanya ada di cache komputer ini dan tidak ditampilkan.`, true);
+            else if (pendingLocalItems.length) setStatus(`${items.length} item anggaran; ${pendingLocalItems.length} menunggu sinkronisasi cloud.`, true);
+            else setStatus(`${items.length} item anggaran siap dari cloud.`);
         } catch(err) {
             console.warn('Load budget error:', err);
             renderTable();

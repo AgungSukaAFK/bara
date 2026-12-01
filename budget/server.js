@@ -1450,6 +1450,261 @@ function denyAdminRequest(req, res, url) {
   return false;
 }
 
+// =====================================================================
+// Approval BOD (2026-12-01): satu approval mengunci data Budget GMI + GIS sekaligus.
+// - Approver = akun department BOD (dicek dari public.profiles, bukan dari token sesi).
+// - Saat approve, BOD membuat password master (hash scrypt di budget.budget_approval).
+// - Selama terkunci, SETIAP request yang mengubah data wajib membawa header
+//   X-Budget-Master-Password (encodeURIComponent). Tanpa / salah -> 423, body tidak diproses.
+// - Baca, analisa, export, dan unduh backup tetap bebas.
+// State di bawah sengaja global (bukan per company): approval berlaku lintas company.
+// =====================================================================
+const APPROVAL_PASSWORD_HEADER = "x-budget-master-password";
+const APPROVER_DEPARTMENT_CODE = "BOD";
+const APPROVAL_MIN_PASSWORD = 8;
+const APPROVAL_MAX_FAILS = 5;
+const APPROVAL_BLOCK_MS = 10 * 60 * 1000;
+// POST yang hanya membaca/menghasilkan file (tidak mengubah data) -> tetap boleh saat terkunci.
+const APPROVAL_READONLY_POSTS = new Set([
+  "/api/backup-all",
+  "/api/export-kuesioner-excel",
+  "/api/compare/export-excel",
+  "/api/kuesioner/export-excel",
+  "/api/converter/lookup-prices",
+  "/api/kuesioner/admin-unlock"
+]);
+const approvalFailures = new Map(); // user_id -> { count, blocked_until }
+
+// Fail-closed: semua non-GET di /api/ dianggap mengubah data kecuali yang terdaftar baca-saja.
+function isBudgetDataMutation(url, method) {
+  if (!url.startsWith("/api/")) return false;
+  const m = String(method || "GET").toUpperCase();
+  if (m === "GET" || m === "HEAD" || m === "OPTIONS") return false;
+  if (url.startsWith("/api/auth/") || url.startsWith("/api/approval/") || url === "/api/bara/dept-totals") return false;
+  return !APPROVAL_READONLY_POSTS.has(url);
+}
+
+function approvalUserName(user) {
+  return String((user && (user.full_name || user.email)) || "").trim() || "(tanpa nama)";
+}
+
+function sendJson(res, status, obj) {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify(obj));
+}
+
+function readJsonBody(req, maxBytes) {
+  return new Promise(function (resolve, reject) {
+    let body = "";
+    let tooLarge = false;
+    req.on("data", function (c) {
+      if (tooLarge) return;
+      body += c;
+      if (body.length > (maxBytes || 32 * 1024)) { tooLarge = true; reject(new Error("Body terlalu besar")); }
+    });
+    req.on("end", function () {
+      if (tooLarge) return;
+      try { resolve(JSON.parse(body || "{}")); } catch (_) { resolve({}); }
+    });
+    req.on("error", reject);
+  });
+}
+
+function getApprovalBlock(userId) {
+  const f = approvalFailures.get(userId);
+  if (f && f.blocked_until && f.blocked_until > Date.now()) return f.blocked_until;
+  return 0;
+}
+
+function recordApprovalFailure(userId) {
+  const f = approvalFailures.get(userId) || { count: 0, blocked_until: 0 };
+  if (f.blocked_until && f.blocked_until <= Date.now()) { f.count = 0; f.blocked_until = 0; }
+  f.count += 1;
+  if (f.count >= APPROVAL_MAX_FAILS) f.blocked_until = Date.now() + APPROVAL_BLOCK_MS;
+  approvalFailures.set(userId, f);
+  return f;
+}
+
+function approvalBlockedMessage(until) {
+  const mins = Math.max(1, Math.ceil((until - Date.now()) / 60000));
+  return "Terlalu banyak percobaan password master yang salah. Coba lagi dalam " + mins + " menit.";
+}
+
+async function isApproverUser(user) {
+  if (!user || !user.id) return false;
+  try {
+    return (await db.getProfileDepartmentCode(user.id)) === APPROVER_DEPARTMENT_CODE;
+  } catch (e) {
+    console.error("[approval] gagal cek departemen:", e && e.message);
+    return false;
+  }
+}
+
+// Penjaga perubahan data. true = request sudah dibalas (ditolak).
+async function denyIfApprovalLocked(req, res, url) {
+  if (!req.user || !isBudgetDataMutation(url, req.method)) return false;
+  let approval;
+  try {
+    approval = await db.loadApproval();
+  } catch (e) {
+    // Status approval tidak bisa dipastikan: tolak perubahan (fail-closed).
+    console.error("[approval] gagal memuat status:", e && e.message);
+    req.resume();
+    sendJson(res, 503, { error: "Status approval Budget tidak dapat diperiksa. Coba lagi sebentar." });
+    return true;
+  }
+  if (!approval || !approval.is_locked) return false;
+
+  const lockedInfo = {
+    approval_locked: true,
+    approved_by_name: approval.approved_by_name || "",
+    approved_at: approval.approved_at || ""
+  };
+  const userId = req.user.id;
+  const blockedUntil = getApprovalBlock(userId);
+  if (blockedUntil) {
+    req.resume();
+    sendJson(res, 423, Object.assign({ error: approvalBlockedMessage(blockedUntil), reason: "too_many_attempts" }, lockedInfo));
+    return true;
+  }
+  let pw = "";
+  try { pw = decodeURIComponent(String(req.headers[APPROVAL_PASSWORD_HEADER] || "")); } catch (_) { pw = ""; }
+  if (!pw) {
+    req.resume();
+    sendJson(res, 423, Object.assign({
+      error: "Budget 2027 sudah disetujui BOD dan terkunci. Perubahan data memerlukan password master.",
+      reason: "password_required"
+    }, lockedInfo));
+    return true;
+  }
+  const detail = req.method + " " + url;
+  if (!verifyAdminPassword(pw, approval.password_hash)) {
+    const f = recordApprovalFailure(userId);
+    try {
+      await db.addApprovalLog({ action: "wrong_password", user_id: userId, user_name: approvalUserName(req.user), company_code: req.user.company, detail: detail });
+    } catch (e) { console.error("[approval] gagal mencatat log:", e && e.message); }
+    req.resume();
+    const blocked = f.blocked_until && f.blocked_until > Date.now();
+    sendJson(res, 423, Object.assign({
+      error: blocked ? approvalBlockedMessage(f.blocked_until) : "Password master salah.",
+      reason: blocked ? "too_many_attempts" : "wrong_password"
+    }, lockedInfo));
+    return true;
+  }
+  approvalFailures.delete(userId);
+  try {
+    await db.addApprovalLog({ action: "edit", user_id: userId, user_name: approvalUserName(req.user), company_code: req.user.company, detail: detail });
+  } catch (e) {
+    // Perubahan saat terkunci wajib tercatat: tanpa log, tolak.
+    console.error("[approval] gagal mencatat log edit:", e && e.message);
+    req.resume();
+    sendJson(res, 503, { error: "Gagal mencatat riwayat perubahan. Perubahan dibatalkan, coba lagi." });
+    return true;
+  }
+  console.log("[APPROVAL] perubahan dengan password master: " + approvalUserName(req.user) + " (" + req.user.company + ") " + detail);
+  return false;
+}
+
+// Endpoint /api/approval/*. true = sudah dibalas.
+async function handleApprovalApi(req, res, url) {
+  if (!url.startsWith("/api/approval/")) return false;
+  const user = req.user;
+
+  if (url === "/api/approval/status" && req.method === "GET") {
+    const approval = await db.loadApproval();
+    sendJson(res, 200, {
+      locked: !!(approval && approval.is_locked),
+      approved_by_name: (approval && approval.is_locked && approval.approved_by_name) || "",
+      approved_at: (approval && approval.is_locked && approval.approved_at) || "",
+      note: (approval && approval.is_locked && approval.note) || "",
+      can_approve: await isApproverUser(user)
+    });
+    return true;
+  }
+
+  if (url === "/api/approval/log" && req.method === "GET") {
+    if (!(await isApproverUser(user)) && user.role !== "admin") {
+      sendJson(res, 403, { error: "Riwayat approval hanya untuk BOD dan Admin." });
+      return true;
+    }
+    sendJson(res, 200, { log: await db.listApprovalLog(200) });
+    return true;
+  }
+
+  if ((url === "/api/approval/approve" || url === "/api/approval/revoke") && req.method === "POST") {
+    if (!isSameOriginRequest(req)) {
+      req.resume();
+      sendJson(res, 403, { error: "Permintaan ditolak (origin tidak sah)." });
+      return true;
+    }
+    let d;
+    try { d = await readJsonBody(req); } catch (_) { sendJson(res, 413, { error: "Permintaan terlalu besar." }); return true; }
+    if (!(await isApproverUser(user))) {
+      sendJson(res, 403, { error: "Hanya akun departemen Boards of Director (BOD) yang dapat melakukan approval Budget." });
+      return true;
+    }
+    const blockedUntil = getApprovalBlock(user.id);
+    if (blockedUntil) {
+      sendJson(res, 429, { error: approvalBlockedMessage(blockedUntil) });
+      return true;
+    }
+    const approval = await db.loadApproval();
+    const password = String(d.password || "");
+
+    if (url === "/api/approval/approve") {
+      if (approval && approval.is_locked) {
+        sendJson(res, 409, { error: "Budget sudah disetujui dan terkunci." });
+        return true;
+      }
+      if (password.length < APPROVAL_MIN_PASSWORD) {
+        sendJson(res, 400, { error: "Password master minimal " + APPROVAL_MIN_PASSWORD + " karakter." });
+        return true;
+      }
+      if (password !== String(d.password_confirm || "")) {
+        sendJson(res, 400, { error: "Konfirmasi password master tidak sama." });
+        return true;
+      }
+      const now = new Date().toISOString();
+      const note = String(d.note || "").trim().slice(0, 500);
+      await db.saveApproval({
+        is_locked: true,
+        approved_by: user.id,
+        approved_by_name: approvalUserName(user),
+        approved_at: now,
+        password_hash: hashAdminPassword(password),
+        note: note || null
+      });
+      await db.addApprovalLog({ action: "approve", user_id: user.id, user_name: approvalUserName(user), company_code: "GMI+GIS", detail: note || null });
+      console.log("[APPROVAL] Budget GMI+GIS disetujui & dikunci oleh " + approvalUserName(user));
+      sendJson(res, 200, { ok: true, locked: true, approved_by_name: approvalUserName(user), approved_at: now, note: note });
+      return true;
+    }
+
+    // revoke: buka kunci, wajib password master yang dibuat saat approve.
+    if (!approval || !approval.is_locked) {
+      sendJson(res, 409, { error: "Budget belum disetujui / tidak terkunci." });
+      return true;
+    }
+    if (!password || !verifyAdminPassword(password, approval.password_hash)) {
+      const f = recordApprovalFailure(user.id);
+      await db.addApprovalLog({ action: "wrong_password", user_id: user.id, user_name: approvalUserName(user), company_code: "GMI+GIS", detail: "POST /api/approval/revoke" }).catch(function () {});
+      const blocked = f.blocked_until && f.blocked_until > Date.now();
+      sendJson(res, 403, { error: blocked ? approvalBlockedMessage(f.blocked_until) : "Password master salah." });
+      return true;
+    }
+    approvalFailures.delete(user.id);
+    await db.saveApproval({ is_locked: false, password_hash: null });
+    await db.addApprovalLog({ action: "revoke", user_id: user.id, user_name: approvalUserName(user), company_code: "GMI+GIS", detail: String(d.note || "").trim().slice(0, 500) || null });
+    console.log("[APPROVAL] approval Budget GMI+GIS dicabut oleh " + approvalUserName(user));
+    sendJson(res, 200, { ok: true, locked: false });
+    return true;
+  }
+
+  req.resume();
+  sendJson(res, 404, { error: "Endpoint approval tidak dikenal." });
+  return true;
+}
+
 const MONTH_KEYS = ["jan","feb","mar","apr","mei","jun","jul","ags","sep","okt","nov","des"];
 const MONTH_LABELS = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Ags","Sep","Okt","Nov","Des"];
 
@@ -2459,6 +2714,10 @@ async function handleRequestInner(req, res) {
 
   // Cek otorisasi Admin sebelum melakukan pemuatan / mutasi DB
   if (denyAdminRequest(req, res, url)) return;
+
+  // Approval BOD: endpoint approval & kunci perubahan data (GMI + GIS) setelah disetujui.
+  if (req.user && await handleApprovalApi(req, res, url)) return;
+  if (await denyIfApprovalLocked(req, res, url)) return;
 
   const dbScopes = getRequiredDbScopes(url, req.method);
   if (dbScopes) {
@@ -10282,14 +10541,25 @@ async function handleRequestInner(req, res) {
   const ext = path.extname(filePath).toLowerCase();
   const mime = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml" };
 
-  fs.readFile(filePath, function (err, content) {
-    if (err) {
-      res.writeHead(404, { "Content-Type": "text/html" });
-      res.end("<h3>404 Tidak ditemukan</h3><p><a href='index.html'>Kembali ke kuesioner</a></p>");
+  const notFound = function () {
+    res.writeHead(404, { "Content-Type": "text/html" });
+    res.end("<h3>404 Tidak ditemukan</h3><p><a href='index.html'>Kembali ke kuesioner</a></p>");
+  };
+  fs.stat(filePath, function (statErr, info) {
+    if (statErr || !info.isFile()) return notFound();
+    // Selalu validasi ulang (ETag -> 304 bila tidak berubah) agar browser lama tidak memakai JS/CSS basi.
+    const etag = 'W/"' + info.size.toString(16) + "-" + Math.floor(info.mtimeMs).toString(16) + '"';
+    const cacheHeaders = { "Cache-Control": "no-cache", "ETag": etag, "Last-Modified": info.mtime.toUTCString() };
+    if (req.headers["if-none-match"] === etag) {
+      res.writeHead(304, cacheHeaders);
+      res.end();
       return;
     }
-    res.writeHead(200, { "Content-Type": mime[ext] || "application/octet-stream" });
-    res.end(content);
+    fs.readFile(filePath, function (err, content) {
+      if (err) return notFound();
+      res.writeHead(200, Object.assign({ "Content-Type": mime[ext] || "application/octet-stream" }, cacheHeaders));
+      res.end(content);
+    });
   });
 }
 

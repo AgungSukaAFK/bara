@@ -403,9 +403,11 @@ window.BudgetCreatorModule = (function() {
                     items = settingData.value;
                     window.SmartBaraCore.setCloudVersion(period, 'budgetCreatorFallback', settingData.updated_at);
                 }
-            } else if (itemRes.data) {
+            } else {
+                // Error lain = cloud gagal: tampilkan cache dengan status "cache lokal" (catch di bawah).
+                if (itemRes.error) throw itemRes.error;
                 storageMode = 'table';
-                items = itemRes.data;
+                items = Array.isArray(itemRes.data) ? itemRes.data : [];
                 items.forEach(it => window.SmartBaraCore.setCloudVersion(period, `budgetCreator:${it.id}`, it.updated_at));
             }
 
@@ -2147,8 +2149,16 @@ window.BudgetCreatorModule = (function() {
         try {
             const client = window.SmartBaraCore.getClient();
             if (client) {
-                const { data } = await client.from('smartbara_settings').select('value').eq('key', coaKey(period)).maybeSingle();
-                if (Array.isArray(data?.value?.rows)) return data.value.rows;
+                const { data, error } = await client.from('smartbara_settings').select('value').eq('key', coaKey(period)).maybeSingle();
+                // Cloud berhasil dibaca = itulah datanya (termasuk kosong); cache hanya saat cloud gagal.
+                if (!error) {
+                    const rows = Array.isArray(data?.value?.rows) ? data.value.rows : [];
+                    try {
+                        if (data?.value) localStorage.setItem(coaKey(period), JSON.stringify(data.value));
+                        else localStorage.removeItem(coaKey(period));
+                    } catch (e) { /* cache opsional */ }
+                    return rows;
+                }
             }
             const cached = JSON.parse(localStorage.getItem(coaKey(period)) || 'null');
             if (Array.isArray(cached?.rows)) return cached.rows;

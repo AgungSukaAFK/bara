@@ -2721,18 +2721,39 @@ window.DashboardModule = (function() {
                 client.from('smartbara_settings').select('key, value').like('key', `smartbara_reconcile_override_${period}_%`)
             ]);
 
-            const bData = (budgetRes.data?.length ? budgetRes.data : budgetData).filter(item => matchesDept(item.dept || item.departemen));
-            const futureRows = Array.isArray(futureBudgetRes.data?.rows_data) ? futureBudgetRes.data.rows_data : futureBudgetData;
+            // Cloud adalah sumber kebenaran: hasil query yang berhasil dipakai apa adanya walau kosong
+            // (data dihapus di cloud tidak boleh "hidup lagi" dari cache browser lama). Cache hanya
+            // dipakai bila query itu gagal, lalu cache diperbarui dengan data cloud.
+            const writeCache = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* cache opsional */ } };
+            let bSource = budgetData;
+            if (!budgetRes.error && Array.isArray(budgetRes.data)) {
+                bSource = budgetRes.data;
+                writeCache(`smartbara_budget_v2_${period}`, budgetRes.data);
+            }
+            const bData = bSource.filter(item => matchesDept(item.dept || item.departemen));
+            let futureRows = futureBudgetData;
+            if (!futureBudgetRes.error) {
+                futureRows = Array.isArray(futureBudgetRes.data?.rows_data) ? futureBudgetRes.data.rows_data : [];
+                writeCache(`smartbara_budget_future_v1_${period}`, futureRows);
+            }
             const fData = futureRows.filter(item => matchesDept(item.dept || item.department));
             window.__smartbaraBudgetRows = bData;
             window.__smartbaraFutureBudgetRows = fData;
-            const mData = (metaRes.data?.length ? metaRes.data : localMetaRows).filter(item => matchesDept(item.meta_key));
-            const cloudOverrides = {};
-            (overrideRes.data || []).forEach(item => {
-                const transactionId = String(item.value?.transaction_id || item.key.replace(`smartbara_reconcile_override_${period}_`, ''));
-                if (item.value?.override) cloudOverrides[transactionId] = item.value.override;
-            });
-            renderTopCharts(bData.length ? bData : budgetData, transactionRows, { ...transactionOverrides, ...cloudOverrides }, mData);
+            let metaSource = localMetaRows;
+            if (!metaRes.error && Array.isArray(metaRes.data)) {
+                metaSource = metaRes.data;
+                writeCache(`smartbara_meta_${period}`, Object.fromEntries(metaRes.data.map(meta => [meta.meta_key, meta])));
+            }
+            const mData = metaSource.filter(item => matchesDept(item.meta_key));
+            let overrides = transactionOverrides;
+            if (!overrideRes.error && Array.isArray(overrideRes.data)) {
+                overrides = {};
+                overrideRes.data.forEach(item => {
+                    const transactionId = String(item.value?.transaction_id || item.key.replace(`smartbara_reconcile_override_${period}_`, ''));
+                    if (item.value?.override) overrides[transactionId] = item.value.override;
+                });
+            }
+            renderTopCharts(bData, transactionRows, overrides, mData);
 
             const { financeTotal, reconcileTotal } = calculateFinanceTotals(transactionRows, mData);
 
@@ -2856,6 +2877,29 @@ window.DashboardModule = (function() {
             }
         };
 
+        const cancelHandler = async function() {
+            const period = window.SmartBaraCore.getActivePeriod();
+            const label = isRejected ? 'penolakan' : 'approval';
+            const confirmed = await window.SmartBaraLayout.confirmDialog({
+                title: `Batalkan ${label}?`,
+                message: `Status periode ${period} akan kembali ke Pending dan perlu diputuskan ulang.`,
+                confirmText: `Batalkan ${label}`,
+                cancelText: 'Kembali',
+                danger: true
+            });
+            if (!confirmed) return;
+            try {
+                window.SmartBaraCore.cancelApprovalDecision(period, {
+                    departments: window.SmartBaraCore.getSelectedDepartments()
+                });
+                window.SmartBaraLayout.notify({ title: `${isRejected ? 'Penolakan' : 'Approval'} dibatalkan`, message: `Periode ${period} kembali Pending.`, type: 'success' });
+                renderApprovalStatus();
+                renderApprovalHistory();
+            } catch (error) {
+                window.SmartBaraLayout.notify({ title: 'Gagal membatalkan', message: error.message || 'Gagal membatalkan approval.', type: 'error' });
+            }
+        };
+
         const bulkApproveHandler = function() {
             try {
                 const record = window.SmartBaraCore.requireApprovalDecision(window.SmartBaraCore.getActivePeriod(), {
@@ -2884,6 +2928,14 @@ window.DashboardModule = (function() {
         if (bulkAction) {
             bulkAction.classList.toggle('hidden', !canApprove || isApproved || isRejected);
             bulkAction.onclick = bulkApproveHandler;
+        }
+
+        const cancelAction = document.getElementById('dashCancelApprovalAction');
+        if (cancelAction) {
+            const canCancel = window.SmartBaraCore.canCancelApprovalDecision(window.SmartBaraCore.getActivePeriod());
+            cancelAction.textContent = isRejected ? '↩️ Batalkan Reject' : '↩️ Batalkan Approval';
+            cancelAction.classList.toggle('hidden', !canCancel);
+            cancelAction.onclick = cancelHandler;
         }
     }
 

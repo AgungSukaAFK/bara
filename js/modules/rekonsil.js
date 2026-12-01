@@ -112,10 +112,18 @@ window.RekonsilModule = (function() {
                 loadHistoryLogs(client, period)
             ]);
             if (metaRes.error) throw metaRes.error;
+            // Cloud adalah sumber kebenaran. Entri cache lokal hanya dipertahankan bila masih ada di
+            // antrean tulis browser ini (perubahan yang belum terkirim); sisanya sisa data lama.
+            const pendingKeys = new Set(window.SmartBaraCore.getPendingCloudWrites()
+                .filter(job => job.periodName === period && job.versionKey)
+                .map(job => job.versionKey));
+            const keepPending = (source, prefix) => Object.fromEntries(Object.entries(source || {})
+                .filter(([key]) => pendingKeys.has(`${prefix}${key}`)));
             if (!overrideRes.error && Array.isArray(overrideRes.data)) {
-                transactionOverrides = { ...transactionOverrides };
+                transactionOverrides = keepPending(transactionOverrides, 'reconcileOverride:');
                 overrideRes.data.forEach(item => {
                     const transactionId = String(item.value?.transaction_id || item.key.slice(getCloudOverridePrefix(period).length));
+                    if (pendingKeys.has(`reconcileOverride:${transactionId}`)) return;
                     if (item.value?.override && typeof item.value.override === 'object') {
                         transactionOverrides[transactionId] = item.value.override;
                         window.SmartBaraCore.setCloudVersion(period, `reconcileOverride:${transactionId}`, item.updated_at);
@@ -125,12 +133,13 @@ window.RekonsilModule = (function() {
                 deptData = applyTransactionOverrides(groupedRows);
                 transactionRowsCache = null;
             }
-            const selectedDepts = new Set(window.SmartBaraCore.getSelectedDepartments().map(dept => String(dept).toUpperCase()));
-            const isCombined = window.SmartBaraCore.isCombinedDepartments();
-            (metaRes.data || []).filter(meta => isCombined || selectedDepts.has(String(meta.meta_key || '').toUpperCase())).forEach(m => {
+            metaData = keepPending(metaData, 'meta:');
+            (metaRes.data || []).forEach(m => {
+                if (pendingKeys.has(`meta:${m.meta_key}`)) return;
                 metaData[m.meta_key] = m;
                 window.SmartBaraCore.setCloudVersion(period, `meta:${m.meta_key}`, m.updated_at);
             });
+            try { localStorage.setItem(`smartbara_meta_${period}`, JSON.stringify(metaData)); } catch (e) { /* cache opsional */ }
 
             historyLogs = historyLogsResult;
             historyDisplayLimit = 100;

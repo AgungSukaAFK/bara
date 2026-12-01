@@ -34,6 +34,18 @@ App ini memakai Supabase Lourdes (db.lourdes.cloud). app_id / schema = `budget`.
   - [server.js](server.js) menyimpan state per company (settings, submissions, audit, forecast, akun/GL, riwayat) dengan swap state per request + lock (`runWithCompany`): request `/api/*` diproses satu per satu. Jangan menjalankan kerja async setelah `res.end()` dan jangan membuat state global baru tanpa memasukkannya ke `captureCompanyState`/`restoreCompanyState`/`createEmptyCompanyState`.
   - File bawaan repo (`data_akun.json`, `data_gl_master.json`, `data_riwayat_2026.json`, `data_forecast_2027.json`, `settings.json`) adalah data **GMI**. GIS mulai kosong (tanpa akun/GL/riwayat/forecast).
   - Backup/restore ditandai `company`; restore lintas company ditolak (backup lama tanpa field dianggap GMI).
+- **Approval BOD** (2026-12-01, migration `20261201021659_budget_approval.sql`): satu approval mengunci data Budget
+  **GMI + GIS sekaligus** (tabel `budget_approval` satu baris global, sengaja tanpa `company_code`; log di `budget_approval_log`).
+  - Approver = akun dengan department `BOD` (dicek ulang dari `public.profiles` tiap aksi). BOD membuat password master saat
+    approve (hash scrypt); cabut approval juga wajib password itu. Approve berikutnya membuat password baru.
+  - Selama terkunci, `denyIfApprovalLocked` di [server.js](server.js) menolak (423) **setiap** request non-GET kecuali yang ada
+    di `APPROVAL_READONLY_POSTS` (export/backup unduh/lookup). Endpoint POST baru otomatis ikut terkunci: kalau endpoint baru
+    hanya membaca, daftarkan ke set itu. Password dikirim per request lewat header `X-Budget-Master-Password`
+    (password diminta di setiap simpan, tidak diingat), setiap pemakaian dicatat di log. Salah 5x = blok 10 menit.
+  - Status approval gagal dibaca = perubahan ditolak (fail-closed): migration wajib sudah di-push sebelum kode ini dideploy.
+  - Frontend: [public/auth.js](public/auth.js) membungkus `window.fetch` (dialog password saat 423, lalu request diulang),
+    menampilkan banner terkunci, dan tombol "Approval BOD" di topbar untuk akun BOD. Jangan simpan referensi `fetch` lama
+    di script lain dan jangan pakai XHR untuk perubahan data.
 - Supabase Lourdes adalah **satu-satunya** database. DB lama (Neon) sudah ditinggalkan: kode Postgres/Neon
   dan paketnya dihapus. Jangan menambah fallback ke DB lain atau ke file lokal.
   `createDatabaseClient()` melempar error kalau env Lourdes kosong.

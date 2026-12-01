@@ -582,11 +582,22 @@ window.BudgetFutureModule = (function() {
 
             // Reset agar periode baru/kosong tidak membawa baris dari periode lain.
             rowsData = [];
-            if (!error && data) {
-                rowsData = normalizeFutureBudgetRows(data.rows_data);
-                if (typeof data.default_rate === 'number') defaultRate = data.default_rate;
+            if (!error) {
+                // Cloud berhasil dibaca: itulah datanya, termasuk bila belum ada baris (periode kosong).
+                // Cache lama tidak boleh dipakai di sini agar semua browser melihat data yang sama.
+                const pendingJob = SmartBaraCore.getPendingCloudWrites().find(job =>
+                    job.tableName === 'smartbara_future_budget' && job.periodName === activePeriod && job.type === 'row-upsert');
+                if (pendingJob && Array.isArray(pendingJob.values?.rows_data)) {
+                    // Perubahan browser ini belum terkirim: tampilkan versi itu sampai antrean tersinkron.
+                    rowsData = normalizeFutureBudgetRows(pendingJob.values.rows_data);
+                    if (typeof pendingJob.values.default_rate === 'number') defaultRate = pendingJob.values.default_rate;
+                } else if (data) {
+                    rowsData = normalizeFutureBudgetRows(data.rows_data);
+                    if (typeof data.default_rate === 'number') defaultRate = data.default_rate;
+                }
+                try { localStorage.setItem(`smartbara_budget_future_v1_${activePeriod}`, JSON.stringify(rowsData)); } catch (e) { /* cache opsional */ }
             } else {
-                // Fallback to local storage if offline or not yet initialized
+                // Fallback ke cache lokal hanya bila cloud gagal dibaca (offline / error)
                 const cached = localStorage.getItem(`smartbara_budget_future_v1_${activePeriod}`);
                 if (cached) {
                     try {

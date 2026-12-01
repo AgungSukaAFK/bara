@@ -259,6 +259,14 @@ window.SmartBaraTheme = (function() {
     injectPaletteStyles();
     apply();
 
+    // Skeleton pemuatan dipasang sedini mungkin agar isi halaman yang belum berisi data tidak
+    // sempat tampil. js/layout.js mengisi kerangkanya dan melepas class ini setelah init selesai;
+    // halaman tanpa layout.js (login, budget-gate) langsung melepasnya.
+    document.documentElement.classList.add('sb-booting');
+    document.addEventListener('DOMContentLoaded', () => {
+        if (!window.SmartBaraLayout) document.documentElement.classList.remove('sb-booting');
+    });
+
     darkModeQuery?.addEventListener?.('change', () => {
         if (isNormal() && getMode() === 'system') applyAndNotify();
     });

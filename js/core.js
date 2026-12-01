@@ -122,6 +122,42 @@ window.SmartBaraCore = (function() {
     function removeStoreCache(periodName) {
         localStorage.removeItem(`smartbara_store_${periodName}`);
         localStorage.removeItem(`smartbara_store_updated_at_${periodName}`);
+        localStorage.removeItem(storeVersionsKey(periodName));
+    }
+
+    // Versi cloud (updated_at per dept) dari isi cache smartbara_store_<periode>.
+    // Prefix sengaja bukan "smartbara_store_" agar tidak dianggap data periode.
+    function storeVersionsKey(periodName) {
+        return `smartbara_storever_${periodName}`;
+    }
+
+    function readStoreVersions(periodName) {
+        try {
+            const value = JSON.parse(localStorage.getItem(storeVersionsKey(periodName)) || 'null');
+            return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function writeStoreVersions(periodName) {
+        const prefix = `${periodName}:`;
+        const versions = {};
+        Object.keys(databaseDept || {}).forEach(dept => {
+            const version = cloudVersions[`${prefix}${dept}`];
+            if (version) versions[dept] = version;
+        });
+        try { localStorage.setItem(storeVersionsKey(periodName), JSON.stringify(versions)); } catch (error) { /* cache opsional */ }
+    }
+
+    function sameStoreVersions(cached, cloudRows) {
+        if (!cached || !Array.isArray(cloudRows)) return false;
+        const cachedKeys = Object.keys(cached);
+        if (cachedKeys.length !== cloudRows.length) return false;
+        return cloudRows.every(row => {
+            const dept = String(row.dept_name || '').toUpperCase();
+            return Boolean(row.updated_at) && cached[dept] === row.updated_at;
+        });
     }
 
     function safeLocalStorageSet(key, value, options = {}) {
@@ -220,19 +256,21 @@ window.SmartBaraCore = (function() {
         const pendingPeriod = sessionStorage.getItem('smartbara_period_transition');
         const loadingTask = window.SmartBaraLayout?.beginLoading(
             pendingPeriod ? 'Mengganti periode' : 'Menghubungkan Smart BARA',
-            pendingPeriod ? `Menyinkronkan periode ${pendingPeriod}...` : 'Memeriksa sesi dan memuat data...'
+            pendingPeriod ? `Memuat periode ${pendingPeriod}…` : 'Memeriksa sesi…',
+            undefined,
+            { mode: 'page' }
         );
         let initSucceeded = false;
 
         try {
             await authInitPromise;
-            window.SmartBaraLayout?.updateLoading(loadingTask, '', 'Sesi terverifikasi. Memuat daftar periode...', 30);
+            window.SmartBaraLayout?.updateLoading(loadingTask, '', 'Memuat daftar periode…', 30);
             if (!currentUser && !window.location.pathname.endsWith('/login.html')) {
                 window.location.replace(new URL('login.html', window.location.href).href);
                 return client;
             }
             await loadAvailablePeriods();
-            window.SmartBaraLayout?.updateLoading(loadingTask, '', 'Daftar periode siap. Memuat data transaksi...', 56);
+            window.SmartBaraLayout?.updateLoading(loadingTask, '', 'Memuat data transaksi…', 56);
             const storedActivePeriod = resolveStoredPeriod(localStorage.getItem('smartbara_active_period'));
             const defaultPeriod = getDefaultPeriod();
             if (storedActivePeriod && storedActivePeriod !== activePeriod) {
@@ -250,7 +288,7 @@ window.SmartBaraCore = (function() {
             if (!options.skipPeriodStore) {
                 await loadPeriodStore(activePeriod, false, { showOverlay: false });
             }
-            window.SmartBaraLayout?.updateLoading(loadingTask, '', 'Data periode siap.', 88);
+            window.SmartBaraLayout?.updateLoading(loadingTask, '', 'Menyiapkan tampilan…', 88);
             initSucceeded = true;
         } catch (e) {
             console.warn('Core init error:', e);
@@ -519,6 +557,59 @@ window.SmartBaraCore = (function() {
         return state;
     }
 
+    // Membatalkan keputusan approval/reject periode: hanya akun yang membuat keputusan itu.
+    function canCancelApprovalDecision(periodName = activePeriod, user = currentUser) {
+        const state = getApprovalState(periodName);
+        const status = String(state.status || '').toLowerCase();
+        const decidedBy = String(state.approved_by || '').trim().toLowerCase();
+        const email = String(user?.email || '').trim().toLowerCase();
+        return Boolean(email && decidedBy && email === decidedBy && ['approved', 'rejected'].includes(status));
+    }
+
+    function cancelApprovalDecision(periodName = activePeriod, context = {}) {
+        if (!canCancelApprovalDecision(periodName)) {
+            throw new Error('Hanya akun yang membuat keputusan approval ini yang dapat membatalkannya.');
+        }
+        const previous = getApprovalState(periodName);
+        const now = new Date().toISOString();
+        const nextState = {
+            ...previous,
+            status: 'pending',
+            approver: '',
+            approved_by: '',
+            approved_at: '',
+            scope: 'ALL',
+            approval_level: 'superadmin',
+            updated_at: now
+        };
+        localStorage.setItem(`smartbara_approval_state_${periodName}`, JSON.stringify(nextState));
+        try {
+            const historyKey = 'smartbara_approval_history';
+            const currentHistory = JSON.parse(localStorage.getItem(historyKey) || '[]');
+            const canceller = currentUser?.email || '';
+            const entry = {
+                id: `${periodName}-${canceller}-${Date.now()}`,
+                period_name: periodName,
+                department_scope: 'ALL',
+                approval_level: 'superadmin',
+                status: 'pending',
+                approver: canceller,
+                approved_by: canceller,
+                approved_at: now,
+                action: context.action || (previous.status === 'rejected' ? 'cancel_reject' : 'cancel_approval'),
+                previous_status: previous.status,
+                departments: Array.isArray(context.departments) ? context.departments : ['ALL'],
+                scope: 'ALL',
+                updated_at: now
+            };
+            const nextHistory = [entry, ...Array.isArray(currentHistory) ? currentHistory : []].slice(0, 100);
+            localStorage.setItem(historyKey, JSON.stringify(nextHistory));
+        } catch (error) {
+            console.warn('Approval history save error:', error);
+        }
+        return nextState;
+    }
+
     function requireAccess(permission) {
         const allowed = permission === 'settings'
             ? canManageSettings()
@@ -755,6 +846,18 @@ window.SmartBaraCore = (function() {
             queuedAt: existing?.queuedAt || new Date().toISOString(),
             lastError: error?.message || 'Cloud tidak dapat dijangkau.'
         };
+        // Versi cloud yang dilihat user saat mengubah data. Saat antrean diputar ulang (bisa di kunjungan
+        // berikutnya, ketika cloudVersions di memori sudah kosong), versi ini dipakai untuk mendeteksi
+        // perubahan pengguna lain agar data baru tidak tertimpa data lama dari browser ini.
+        if (existing && Object.prototype.hasOwnProperty.call(existing, 'baseUpdatedAt')) {
+            entry.baseUpdatedAt = existing.baseUpdatedAt;
+        } else {
+            const versionKey = job.type === 'department-store' ? `${job.periodName}:${job.deptName}`
+                : (job.type === 'row-upsert' || job.type === 'row-delete') ? `${job.periodName}:${job.versionKey}` : '';
+            if (versionKey && Object.prototype.hasOwnProperty.call(cloudVersions, versionKey)) {
+                entry.baseUpdatedAt = cloudVersions[versionKey] || null;
+            }
+        }
         const nextQueue = [...queue.filter(item => item.queueKey !== queueKey), entry];
         if (!writePendingCloudWrites(nextQueue)) return false;
         showSyncStatus(`${job.label || 'Perubahan'} menunggu sinkronisasi cloud (${nextQueue.length}).`, 'info');
@@ -777,6 +880,70 @@ window.SmartBaraCore = (function() {
         }, 15000);
     }
 
+    const PENDING_WRITE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+
+    function remoteChangedSince(job, remote) {
+        const remoteAt = remote?.updated_at || null;
+        if (Object.prototype.hasOwnProperty.call(job, 'baseUpdatedAt')) {
+            // Versi dasar diketahui: berubah = baris dihapus / dibuat / diubah orang lain setelah user ini
+            // melihatnya. Sama = aman (jam antar komputer tidak dibandingkan).
+            return (remoteAt || null) !== (job.baseUpdatedAt || null);
+        }
+        // Versi dasar tidak diketahui (job lama): anggap basi bila cloud diubah setelah job masuk antrean.
+        const queuedAt = Date.parse(job.queuedAt || '');
+        return Boolean(remoteAt && Number.isFinite(queuedAt) && Date.parse(remoteAt) > queuedAt);
+    }
+
+    // Alasan job antrean tidak boleh lagi dikirim (data cloud lebih baru / terlalu lama), atau '' bila aman.
+    // Untuk bulk-upsert, baris yang sudah diubah orang lain dibuang dari job (job.rows diperbarui).
+    async function getStaleQueuedJobReason(job) {
+        const queuedAt = Date.parse(job.queuedAt || '');
+        if (Number.isFinite(queuedAt) && Date.now() - queuedAt > PENDING_WRITE_MAX_AGE_MS) {
+            return 'tertunda lebih dari 3 hari';
+        }
+        if (!supabaseClient) return '';
+        if (job.type === 'department-store') {
+            const { data, error } = await supabaseClient.from('smartbara_store').select('updated_at')
+                .eq('period_name', job.periodName).eq('dept_name', job.deptName).maybeSingle();
+            if (error) throw error;
+            return remoteChangedSince(job, data) ? 'data di cloud sudah diubah pengguna lain' : '';
+        }
+        if (job.type === 'row-upsert' || job.type === 'row-delete') {
+            const { data, error } = await supabaseClient.from(job.tableName).select('updated_at').match(job.filters || {}).maybeSingle();
+            if (error) throw error;
+            return remoteChangedSince(job, data) ? 'data di cloud sudah diubah pengguna lain' : '';
+        }
+        if (job.type === 'bulk-upsert' && job.conflictColumns === 'id' && Array.isArray(job.rows) && job.rows.length) {
+            const ids = job.rows.map(row => row?.id).filter(id => id !== undefined && id !== null);
+            const remoteById = new Map();
+            for (let offset = 0; offset < ids.length; offset += 200) {
+                const { data, error } = await supabaseClient.from(job.tableName).select('id, updated_at').in('id', ids.slice(offset, offset + 200));
+                if (error) throw error;
+                (data || []).forEach(row => remoteById.set(String(row.id), row));
+            }
+            const freshRows = job.rows.filter(row => !remoteChangedSince({ queuedAt: job.queuedAt }, remoteById.get(String(row?.id))));
+            if (!freshRows.length) return 'data di cloud sudah diubah pengguna lain';
+            if (freshRows.length !== job.rows.length) {
+                job.rows = freshRows;
+                const queue = readPendingCloudWrites().map(item => item.queueKey === job.queueKey ? { ...item, rows: freshRows } : item);
+                writePendingCloudWrites(queue);
+            }
+        }
+        return '';
+    }
+
+    function dropQueuedJob(job, reason) {
+        const queue = readPendingCloudWrites();
+        writePendingCloudWrites(queue.filter(item => item.queueKey !== job.queueKey));
+        // Cache transaksi periode itu memuat perubahan yang dibuang: paksa muat ulang penuh dari cloud.
+        if (job.type === 'department-store' && job.periodName) {
+            try { localStorage.removeItem(storeVersionsKey(job.periodName)); } catch (error) { /* abaikan */ }
+            cloudLoadedPeriods.delete(job.periodName);
+        }
+        console.warn('[sync] perubahan tertunda dibuang:', job.label || job.queueKey, '-', reason);
+        return `${job.label || 'Perubahan'} (${reason})`;
+    }
+
     async function flushPendingCloudWrites() {
         if (pendingCloudFlush) return pendingCloudFlush;
         if (!canWriteCloud() || !navigator.onLine) return false;
@@ -786,8 +953,17 @@ window.SmartBaraCore = (function() {
 
         pendingCloudFlush = (async () => {
             let syncedCount = 0;
+            const droppedJobs = [];
             for (const job of queuedWrites) {
                 try {
+                    const staleReason = await getStaleQueuedJobReason(job);
+                    if (staleReason) {
+                        droppedJobs.push(dropQueuedJob(job, staleReason));
+                        continue;
+                    }
+                    if (Object.prototype.hasOwnProperty.call(job, 'baseUpdatedAt') && job.versionKey) {
+                        cloudVersions[`${job.periodName}:${job.versionKey}`] = job.baseUpdatedAt;
+                    }
                     if (job.type === 'row-upsert') {
                         await syncVersionedRow(job.tableName, job.periodName, job.filters, job.values, job.versionKey, job.label, { queueOnFailure: false });
                     } else if (job.type === 'row-delete') {
@@ -800,6 +976,10 @@ window.SmartBaraCore = (function() {
                     }
                     syncedCount++;
                 } catch (error) {
+                    if (error?.conflict) {
+                        droppedJobs.push(dropQueuedJob(job, 'data di cloud sudah diubah pengguna lain'));
+                        continue;
+                    }
                     const queue = readPendingCloudWrites();
                     const updatedQueue = queue.map(item => item.queueKey === job.queueKey
                         ? { ...item, attempts: (item.attempts || 0) + 1, lastError: error.message || String(error) }
@@ -811,7 +991,11 @@ window.SmartBaraCore = (function() {
                 }
             }
             const remaining = readPendingCloudWrites().filter(job => job.ownerId === ownerId).length;
-            if (syncedCount && !remaining) showSyncStatus(`${syncedCount} perubahan berhasil disinkronkan ke cloud.`, 'success');
+            if (droppedJobs.length) {
+                const message = `${droppedJobs.length} perubahan lama dari browser ini tidak dikirim agar tidak menimpa data terbaru: ${droppedJobs.join('; ')}. Muat ulang halaman untuk melihat data terbaru.`;
+                showSyncStatus(message, 'error');
+                window.SmartBaraLayout?.alertDialog?.({ title: 'Perubahan lama tidak dikirim', message, confirmText: 'OK' });
+            } else if (syncedCount && !remaining) showSyncStatus(`${syncedCount} perubahan berhasil disinkronkan ke cloud.`, 'success');
             else if (remaining) showSyncStatus(`${remaining} perubahan masih menunggu cloud.`, 'info');
             return remaining === 0;
         })();
@@ -993,8 +1177,6 @@ window.SmartBaraCore = (function() {
 
     async function loadPeriodStore(periodName = activePeriod, forceReload = false, options = {}) {
         const localCache = localStorage.getItem(`smartbara_store_${periodName}`) ?? sessionStorage.getItem(`smartbara_store_${periodName}`);
-        const cacheTimestamp = Number(localStorage.getItem(`smartbara_store_updated_at_${periodName}`) ?? sessionStorage.getItem(`smartbara_store_updated_at_${periodName}`) ?? 0);
-        const hasFreshCache = Boolean(localCache) && Number.isFinite(cacheTimestamp) && Date.now() - cacheTimestamp < 60000;
         if (!localCache) databaseDept = {};
         const isExplicitManualSelection = Boolean(periodName) && (availablePeriods.includes(periodName) || sanitizePeriodName(periodName) === sanitizePeriodName(activePeriod));
         // Jangan pernah mengganti periode yang diminta dengan periode lain yang memiliki data;
@@ -1044,18 +1226,37 @@ window.SmartBaraCore = (function() {
         dispatchCoreEvent('store_loaded', { period: periodName, databaseDept });
 
         if (periodLoadPromises.has(periodName)) return periodLoadPromises.get(periodName);
-        if (hasFreshCache && !forceReload) {
-            return databaseDept;
-        }
+        // Cache browser hanya tampilan sementara: selalu dicocokkan dengan versi cloud (lihat di bawah).
+        // cloudLoadedPeriods hanya berlaku di halaman yang sama (memori), bukan lintas kunjungan.
         if (cloudLoadedPeriods.has(periodName) && !forceReload && Object.keys(databaseDept || {}).length > 0) return databaseDept;
+        const cachedVersions = localCache ? readStoreVersions(periodName) : null;
 
         const loadPromise = (async () => {
-            const loadingTask = options.showOverlay === false ? null : window.SmartBaraLayout?.beginLoading('Memuat data periode', `Sinkronisasi periode ${periodName}...`);
+            const loadingTask = options.showOverlay === false ? null : window.SmartBaraLayout?.beginLoading('Memuat data periode', `Sinkronisasi periode ${periodName}…`, undefined, { mode: 'background' });
             isStoreLoading = true;
             let loadSucceeded = false;
             showSyncStatus('Menyinkronkan data database...', 'info');
             try {
                 if (supabaseClient) {
+                    // Cek versi ringan dulu: bila cache sama persis dengan cloud, data besar tidak diunduh ulang.
+                    if (cachedVersions && Object.keys(databaseDept || {}).length) {
+                        const { data: versionRows, error: versionError } = await supabaseClient
+                            .from('smartbara_store')
+                            .select('dept_name, updated_at')
+                            .eq('period_name', periodName);
+                        if (versionError) throw versionError;
+                        if (sameStoreVersions(cachedVersions, versionRows)) {
+                            versionRows.forEach(row => {
+                                cloudVersions[`${periodName}:${String(row.dept_name || '').toUpperCase()}`] = row.updated_at;
+                            });
+                            cloudLoadedPeriods.add(periodName);
+                            showSyncStatus(`Terhubung: ${versionRows.length} departemen sudah terbaru`, 'success');
+                            dispatchCoreEvent('store_loaded', { period: periodName, databaseDept });
+                            loadSucceeded = true;
+                            return databaseDept;
+                        }
+                    }
+
                     const { data: storeRows, error } = await supabaseClient
                         .from('smartbara_store')
                         .select('*')
@@ -1082,6 +1283,7 @@ window.SmartBaraCore = (function() {
                         });
                         safeLocalStorageSet(`smartbara_store_${periodName}`, JSON.stringify(databaseDept));
                         safeLocalStorageSet(`smartbara_store_updated_at_${periodName}`, String(Date.now()));
+                        writeStoreVersions(periodName);
                         showSyncStatus(`Terhubung: ${storeRows.length} departemen dimuat`, 'success');
                     } else {
                         // Cloud kosong: cache lokal hanya dipertahankan bila masih ada antrean tulis
@@ -1270,6 +1472,7 @@ window.SmartBaraCore = (function() {
             .maybeSingle();
         if (error) throw error;
         if (data?.updated_at) cloudVersions[`${periodName}:${normalizedDept}`] = data.updated_at;
+        if (periodName === activePeriod) writeStoreVersions(periodName);
         removePendingCloudWrite({ type: 'department-store', periodName, deptName: normalizedDept });
         dispatchCoreEvent('store_updated', { period: periodName, dept: normalizedDept, count: rows.length });
         return data;
@@ -1354,6 +1557,7 @@ window.SmartBaraCore = (function() {
             if (Object.keys(databaseDept).length) {
                 safeLocalStorageSet(`smartbara_store_${periodName}`, JSON.stringify(databaseDept));
                 safeLocalStorageSet(`smartbara_store_updated_at_${periodName}`, String(Date.now()));
+                writeStoreVersions(periodName);
             } else {
                 removeStoreCache(periodName);
             }
@@ -1417,7 +1621,7 @@ window.SmartBaraCore = (function() {
                     return remote;
                 }
                 if (baseline && remote.updated_at && remote.updated_at !== baseline) {
-                    throw new Error(`Konflik ${label}: Data telah diubah oleh pengguna lain di perangkat lain. Muat ulang halaman untuk mengambil versi terbaru.`);
+                    throw Object.assign(new Error(`Konflik ${label}: Data telah diubah oleh pengguna lain di perangkat lain. Muat ulang halaman untuk mengambil versi terbaru.`), { conflict: true });
                 }
 
                 let updateQuery = supabaseClient
@@ -1427,7 +1631,7 @@ window.SmartBaraCore = (function() {
                 if (remote.updated_at) updateQuery = updateQuery.eq('updated_at', remote.updated_at);
                 const { data, error } = await updateQuery.select('*').maybeSingle();
                 if (error) throw error;
-                if (!data) throw new Error(`Konflik ${label}: Pengguna lain menyimpan pembaruan terlebih dahulu. Muat ulang halaman.`);
+                if (!data) throw Object.assign(new Error(`Konflik ${label}: Pengguna lain menyimpan pembaruan terlebih dahulu. Muat ulang halaman.`), { conflict: true });
                 cloudVersions[cacheKey] = data.updated_at;
                 removePendingCloudWrite(job);
                 flushPendingCloudWrites();
@@ -1499,7 +1703,7 @@ window.SmartBaraCore = (function() {
                 .maybeSingle();
             if (readError) throw readError;
             if (remote && baseline && remote.updated_at && remote.updated_at !== baseline) {
-                throw new Error(`Konflik ${label}: Data telah diubah pengguna lain. Muat ulang.`);
+                throw Object.assign(new Error(`Konflik ${label}: Data telah diubah pengguna lain. Muat ulang.`), { conflict: true });
             }
             const { error } = await supabaseClient.from(tableName).delete().match(filters);
             if (error) throw error;
@@ -2088,6 +2292,8 @@ window.SmartBaraCore = (function() {
         getApprovalHistory,
         requireApprovalDecision,
         rejectApprovalDecision,
+        canCancelApprovalDecision,
+        cancelApprovalDecision,
         getActivePeriod: () => activePeriod,
         setPeriod,
         getDefaultPeriod,
@@ -2120,6 +2326,9 @@ window.SmartBaraCore = (function() {
         getLatestSyncEntry,
         showSyncStatus,
         flushPendingCloudWrites,
+        // Antrean tulis milik user ini yang belum terkirim (dipakai modul untuk mempertahankan
+        // baris lokal yang memang belum tersinkron; selain itu data cloud yang berlaku).
+        getPendingCloudWrites: () => readPendingCloudWrites().filter(job => job.ownerId === (currentUser?.id || 'anonymous')),
         setCloudVersion: (period, key, val) => { cloudVersions[`${period}:${key}`] = val; }
     };
 })();

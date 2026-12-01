@@ -65,7 +65,9 @@ window.SmartBaraLayout = (function() {
         const transitionPeriod = sessionStorage.getItem('smartbara_period_transition');
         const layoutTask = beginLoading(
             transitionPeriod ? 'Menyiapkan periode' : 'Menyiapkan tampilan',
-            transitionPeriod ? `Memuat data periode ${transitionPeriod}...` : 'Menyiapkan menu dan data aplikasi...'
+            transitionPeriod ? `Memuat periode ${transitionPeriod}…` : 'Menyiapkan tampilan…',
+            undefined,
+            { mode: 'page' }
         );
         let layoutSucceeded = false;
         try {
@@ -92,8 +94,102 @@ window.SmartBaraLayout = (function() {
             layoutSucceeded = true;
         } finally {
             endLoading(layoutTask, layoutSucceeded);
+            endBoot();
             if (transitionPeriod) sessionStorage.removeItem('smartbara_period_transition');
         }
+    }
+
+    // ============= SKELETON PEMUATAN HALAMAN =============
+    // Saat halaman dibuka/periode diganti, konten utama diganti kerangka (skeleton) dan garis
+    // progres tipis di atas layar, bukan modal. Modal progres hanya untuk aksi yang tidak boleh
+    // terputus (unggah, hapus, sinkronisasi, dsb.).
+    const hasAppShell = () => Boolean(document.getElementById('appSidebar') && document.querySelector('main'));
+    let bootActive = document.documentElement.classList.contains('sb-booting') && hasAppShell();
+    let bootFallbackTimer = null;
+
+    function skelBars(count, className = '', style = '') {
+        return Array.from({ length: count }, () => `<span class="sb-skel ${className}" style="${style}"></span>`).join('');
+    }
+
+    function ensurePageSkeleton() {
+        if (!hasAppShell()) return null;
+        const sidebar = document.getElementById('appSidebar');
+        if (sidebar && !sidebar.children.length) {
+            const widths = [72, 58, 66, 62, 70, 54, 76, 60, 52];
+            sidebar.innerHTML = `
+                <div class="sb-skel-host sb-skel-sidebar" aria-hidden="true">
+                    <div class="sb-skel-brand"><span class="sb-skel sb-skel-circle"></span><div style="flex:1;display:grid;gap:0.45rem"><span class="sb-skel" style="width:70%"></span><span class="sb-skel" style="width:45%;height:0.55rem"></span></div></div>
+                    <div class="sb-skel-nav">${widths.map(w => `<div class="sb-skel-nav-item"><span class="sb-skel"></span><span class="sb-skel" style="width:${w}%"></span></div>`).join('')}</div>
+                </div>`;
+        }
+        const header = document.getElementById('appHeader');
+        if (header && !header.querySelector('.sb-skel-header') && !header.querySelector('#periodSelector')) {
+            header.insertAdjacentHTML('afterbegin', `
+                <div class="sb-skel-host sb-skel-header" aria-hidden="true">
+                    <div class="sb-skel-header-left"><span class="sb-skel" style="width:11rem;height:0.85rem"></span><span class="sb-skel" style="width:7rem;height:0.55rem"></span></div>
+                    <div class="sb-skel-header-right"><span class="sb-skel" style="width:8.5rem"></span><span class="sb-skel" style="width:6rem"></span><span class="sb-skel sb-skel-circle" style="width:2rem"></span></div>
+                </div>`);
+        }
+        const main = document.querySelector('main');
+        let skeleton = main.querySelector(':scope > .sb-page-skeleton');
+        if (!skeleton) {
+            skeleton = document.createElement('div');
+            skeleton.className = 'sb-page-skeleton';
+            skeleton.innerHTML = `
+                <div class="sb-skel-pagehead">
+                    <div class="sb-skel-pagehead-text" aria-hidden="true"><span class="sb-skel" style="width:14rem;height:1rem"></span><span class="sb-skel" style="width:22rem;max-width:60vw;height:0.6rem"></span></div>
+                    <p class="sb-skel-status" role="status" aria-live="polite">Memuat…</p>
+                </div>
+                <div class="sb-skel-cards" aria-hidden="true">
+                    ${Array.from({ length: 4 }, () => `<div class="sb-skel-card glass-panel">${skelBars(1, '', 'width:45%;height:0.55rem')}${skelBars(1, '', 'width:70%;height:1.4rem')}${skelBars(1, '', 'width:55%;height:0.55rem')}</div>`).join('')}
+                </div>
+                <div class="sb-skel-panel glass-panel" aria-hidden="true">
+                    <span class="sb-skel" style="width:12rem;height:0.8rem"></span>
+                    <div class="sb-skel-chart">${[58, 82, 46, 70, 94, 62, 76, 40, 88, 54, 68, 80].map(h => `<span class="sb-skel" style="height:${h}%"></span>`).join('')}</div>
+                </div>
+                <div class="sb-skel-panel glass-panel" aria-hidden="true">
+                    <span class="sb-skel" style="width:10rem;height:0.8rem"></span>
+                    <div class="sb-skel-table">${Array.from({ length: 6 }, (_, i) => `<div class="sb-skel-row">${skelBars(1, '', `width:${[78, 64, 86, 58, 72, 66][i]}%`)}${skelBars(3)}</div>`).join('')}</div>
+                </div>`;
+            main.prepend(skeleton);
+        }
+        return skeleton;
+    }
+
+    function startBoot(detail) {
+        if (!hasAppShell()) return;
+        bootActive = true;
+        ensurePageSkeleton();
+        if (detail) setSkeletonStatus(detail);
+        window.clearTimeout(bootFallbackTimer);
+        // Pengaman: jangan biarkan skeleton menutup halaman selamanya bila init gagal di tengah jalan.
+        bootFallbackTimer = window.setTimeout(endBoot, 60000);
+        renderLoadingState();
+    }
+
+    function endBoot() {
+        if (!bootActive) return;
+        bootActive = false;
+        window.clearTimeout(bootFallbackTimer);
+        bootFallbackTimer = null;
+        renderLoadingState();
+    }
+
+    function setSkeletonStatus(text) {
+        const status = document.querySelector('main > .sb-page-skeleton .sb-skel-status');
+        if (status && text) status.textContent = text;
+    }
+
+    function ensureTopProgress() {
+        let bar = document.getElementById('sbTopProgress');
+        if (bar) return bar;
+        bar = document.createElement('div');
+        bar.id = 'sbTopProgress';
+        bar.className = 'sb-top-progress';
+        bar.setAttribute('aria-hidden', 'true');
+        bar.innerHTML = '<span></span>';
+        document.body.appendChild(bar);
+        return bar;
     }
 
     function ensureLoadingOverlay() {
@@ -285,16 +381,37 @@ window.SmartBaraLayout = (function() {
         if (bar) bar.style.width = `${value}%`;
     }
 
+    function getLoadingTasks(mode) {
+        return [...loadingTasks.values()].filter(task => task.mode === mode);
+    }
+
     function renderLoadingState() {
-        const overlay = ensureLoadingOverlay();
-        const activeTask = [...loadingTasks.values()].at(-1);
+        // Skeleton halaman: selama boot atau ada task mode 'page'.
+        const pageTask = getLoadingTasks('page').at(-1);
+        const showSkeleton = (bootActive || Boolean(pageTask)) && hasAppShell();
+        if (showSkeleton) {
+            ensurePageSkeleton();
+            if (pageTask) setSkeletonStatus(pageTask.detail);
+        }
+        document.documentElement.classList.toggle('sb-booting', showSkeleton);
+
+        // Garis progres tipis: skeleton atau pemuatan latar (mode 'background').
+        const showTopBar = showSkeleton || getLoadingTasks('background').length > 0;
+        const topBar = showTopBar ? ensureTopProgress() : document.getElementById('sbTopProgress');
+        topBar?.classList.toggle('is-visible', showTopBar);
+
+        // Modal progres: hanya aksi pengguna (mode 'blocking').
+        const activeTask = getLoadingTasks('blocking').at(-1);
+        const overlay = activeTask ? ensureLoadingOverlay() : document.getElementById('appLoadingOverlay');
         if (!activeTask) {
             if (loadingShowTimer) {
                 window.clearTimeout(loadingShowTimer);
                 loadingShowTimer = null;
             }
-            overlay.classList.remove('is-visible');
-            overlay.setAttribute('aria-hidden', 'true');
+            if (overlay) {
+                overlay.classList.remove('is-visible');
+                overlay.setAttribute('aria-hidden', 'true');
+            }
             return;
         }
         document.getElementById('appLoadingTitle').textContent = activeTask.title;
@@ -304,22 +421,25 @@ window.SmartBaraLayout = (function() {
         if (loadingShowTimer) return;
         loadingShowTimer = window.setTimeout(() => {
             loadingShowTimer = null;
-            if (!loadingTasks.size) return;
+            if (!getLoadingTasks('blocking').length) return;
             overlay.setAttribute('aria-hidden', 'false');
             overlay.classList.add('is-visible');
         }, 140);
     }
 
-    function beginLoading(title = 'Memproses...', detail = 'Menyiapkan data...', maxDuration = 120000) {
+    // mode: 'blocking' (default, modal progres untuk aksi pengguna), 'page' (skeleton halaman),
+    // 'background' (hanya garis progres tipis di atas layar).
+    function beginLoading(title = 'Memproses...', detail = 'Menyiapkan data...', maxDuration = 120000, options = {}) {
         const taskId = ++loadingSequence;
+        const mode = ['page', 'background'].includes(options.mode) ? options.mode : 'blocking';
         const timeout = window.setTimeout(() => {
             if (loadingTasks.delete(taskId)) renderLoadingState();
         }, maxDuration);
-        loadingTasks.set(taskId, { title, detail, timeout, startedAt: Date.now(), progress: 6, hasReportedProgress: false });
+        loadingTasks.set(taskId, { title, detail, mode, timeout, startedAt: Date.now(), progress: 6, hasReportedProgress: false });
         renderLoadingState();
-        if (!loadingProgressTimer) {
+        if (mode === 'blocking' && !loadingProgressTimer) {
             loadingProgressTimer = window.setInterval(() => {
-                const activeTask = [...loadingTasks.values()].at(-1);
+                const activeTask = getLoadingTasks('blocking').at(-1);
                 if (!activeTask) {
                     window.clearInterval(loadingProgressTimer);
                     loadingProgressTimer = null;
@@ -352,7 +472,7 @@ window.SmartBaraLayout = (function() {
         const task = loadingTasks.get(taskId);
         if (task?.timeout) window.clearTimeout(task.timeout);
         loadingTasks.delete(taskId);
-        if (!loadingTasks.size) {
+        if (!getLoadingTasks('blocking').length) {
             window.clearInterval(loadingProgressTimer);
             loadingProgressTimer = null;
         }
@@ -1401,7 +1521,7 @@ window.SmartBaraLayout = (function() {
             periodSelect.value = window.SmartBaraCore.getActivePeriod();
             periodSelect.addEventListener('change', async (e) => {
                 const nextPeriod = e.target.value;
-                const taskId = beginLoading('Mengganti periode', `Menyiapkan data periode ${nextPeriod}...`);
+                startBoot(`Memuat periode ${nextPeriod}…`);
                 sessionStorage.setItem('smartbara_period_transition', nextPeriod);
                 window.SmartBaraCore.setPeriod(nextPeriod);
                 await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -1427,6 +1547,9 @@ window.SmartBaraLayout = (function() {
             }
         });
     }
+
+    // Isi kerangka skeleton secepatnya (class sb-booting sudah dipasang js/theme.js di <head>).
+    if (bootActive) startBoot();
 
     return {
         init: initLayout,
